@@ -110,3 +110,27 @@
 button.v24-stat{text-align:left;cursor:pointer;font:inherit;color:inherit}button.v24-stat:hover{border-color:#9cc9b1}
 .v24-pia{margin:14px 0}
 .v24-nfe-table td:nth-child(3),.v24-nfe-table td:nth-child(4){white-space:nowrap}.v24-nfe-table td:nth-child(2){min-width:230px}.v24-nfe-table td:nth-child(5){min-width:90px}
+/* 2.5 — Tarefas Lago Azul (utilização de ração) */
+.v25-filters{padding-bottom:10px}
+.v25-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.v25-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:#55665c}
+.v25-quick button{border:1px solid #d6e2da;background:#f7faf8;border-radius:8px;padding:6px 11px;cursor:pointer;font:inherit;color:#163d2b}
+.v25-quick button:hover{background:#e6f0e9}
+.v25-check{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.v25-metrics .module-metric span{display:block;margin-top:6px;font-size:12px;color:#607769}
+.v25-la{border-left:5px solid #2c6fb7}.v25-sj{border-left:5px solid #c58a1c}
+.v25-split{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:-4px 0 18px;background:#e9efeb;font-size:12px;font-weight:600}
+.v25-split div{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+.v25-la-bar{background:#2c6fb7}.v25-sj-bar{background:#c58a1c}
+.v25-num,.data-table th.v25-num,.data-table td.v25-num{text-align:right;white-space:nowrap}
+.v25-tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.v25-tag-la{background:#dcebfa;color:#1f4f86}.v25-tag-sj{background:#fbf0d9;color:#7a5512}
+.v25-canceled td{color:#93a39a;text-decoration:line-through}.v25-canceled td:last-child{text-decoration:none}
+.v25-farm-pick{grid-column:1/-1;display:flex;gap:10px;border:0;padding:0;margin:0}
+.v25-farm-pick legend{font-size:13px;color:#3f5a4b;margin-bottom:6px;font-weight:600}
+.v25-farm-pick label{flex:1;display:flex;gap:8px;align-items:center;padding:13px 14px;border:2px solid #d6e2da;border-radius:12px;cursor:pointer;font-weight:600}
+.v25-pick-la:has(input:checked){border-color:#2c6fb7;background:#eef5fd}
+.v25-pick-sj:has(input:checked){border-color:#c58a1c;background:#fdf6e7}
+.v25-wide{grid-column:1/-1}
+@media (max-width:820px){.v25-filter-grid{grid-template-columns:1fr 1fr}.v25-check{margin-left:0}}
+@media (max-width:520px){.v25-filter-grid{grid-template-columns:1fr}.v25-farm-pick{flex-direction:column}}
