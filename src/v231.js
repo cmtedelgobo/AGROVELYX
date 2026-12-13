@@ -1,7 +1,7 @@
 // AGROVELYX 2.3.1 — manejo autenticado, com isolamento por granja.
-const OPERATIONS = new Set(['Cio','Cobertura','Gestação','Parto','Maternidade','Pré-creche','Creche','Desmame','Recria','AVA','Terminação','Vacinação','Tratamentos','Mortalidade','Lotes e movimentações']);
-const PHASES = new Set(['Reprodução','Cio','Cobertura','Gestação','Parto','Maternidade','Pré-creche','Creche','Desmame','Recria','AVA','Terminação','Outra']);
-const REPRO = new Set(['Cio','Cobertura','Gestação','Parto','Maternidade','Desmame']);
+const OPERATIONS = new Set(['Inspeção de leitoas','Cio','Cobertura','Gestação','Parto','Maternidade','Pré-creche','Creche','Desmame','Recria','AVA','Terminação','Vacinação','Tratamentos','Mortalidade','Lotes e movimentações']);
+const PHASES = new Set(['Reprodução','Leitoas de reposição','Cio','Cobertura','Gestação','Parto','Maternidade','Pré-creche','Creche','Desmame','Recria','AVA','Terminação','Outra']);
+const REPRO = new Set(['Inspeção de leitoas','Cio','Cobertura','Gestação','Parto','Maternidade','Desmame']);
 const ok = (obj, status=200)=>new Response(JSON.stringify(obj),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const deny=(message,status=400)=>ok({error:message},status);
 const clean=(x,n=150)=>typeof x==='string'?x.trim().slice(0,n):'';
