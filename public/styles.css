@@ -134,3 +134,9 @@ button.v24-stat{text-align:left;cursor:pointer;font:inherit;color:inherit}button
 .v25-wide{grid-column:1/-1}
 @media (max-width:820px){.v25-filter-grid{grid-template-columns:1fr 1fr}.v25-check{margin-left:0}}
 @media (max-width:520px){.v25-filter-grid{grid-template-columns:1fr}.v25-farm-pick{flex-direction:column}}
+.v25-money{font-weight:700;color:#0b412b!important;font-size:14px!important}
+.v25-total-box strong{display:block;padding:12px 0;font-size:20px;color:#0b412b}
+#v25-import details{margin:10px 0;border:1px solid #e1e9e3;border-radius:10px;padding:10px 12px}
+#v25-import summary{cursor:pointer;font-weight:600}
+#v25-import .modal-footer{align-items:center}
+.data-table td.v25-nw{white-space:nowrap}

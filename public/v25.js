@@ -1,17 +1,30 @@
 /* AGROVELYX 2.5 — Tarefas Lago Azul
-   Utilização de ração separada entre Granja Lago Azul e Granja São João:
+   Venda e utilização de ingredientes separadas entre Granja Lago Azul e Granja São João:
    lançamento, filtro por granja / período / mês de fechamento e download em Excel (.xlsx) e PDF.
-   Os lançamentos ficam em erp_records (tipo "Utilização de ração"): não exige migração no D1. */
+   Os lançamentos ficam em erp_records (tipos "Venda de ingredientes" e "Utilização de ingredientes"): não exige migração no D1. */
 'use strict';
 
 const V25_GROUP='Tarefas Lago Azul';
-const V25_PAGE='Utilização de ração';
 const V25_FARMS=['Lago Azul','São João'];
+/* Cada subitem grava no seu próprio tipo de registro. "Utilização de ração" é o nome usado na primeira versão (2.5.0):
+   esses lançamentos continuam aparecendo em "Utilização de ingredientes". */
+const V25_CFG={
+ 'Venda de ingredientes':{type:'Venda de ingredientes',legacy:[],money:true,verb:'venda',
+  sub:'Vendas de ingredientes separadas entre a Granja Lago Azul e a Granja São João, com quantidade e valor: lance, filtre por período e baixe em Excel ou PDF para o fechamento mensal (Agroceres).',
+  file:'Venda_ingredientes',docTitle:'VENDA DE INGREDIENTES'},
+ 'Utilização de ingredientes':{type:'Utilização de ingredientes',legacy:['Utilização de ração'],money:false,verb:'utilização',
+  sub:'Separação dos ingredientes utilizados entre a Granja Lago Azul e a Granja São João: lance, filtre por período e baixe em Excel ou PDF para o fechamento mensal (Agroceres).',
+  file:'Utilizacao_ingredientes',docTitle:'UTILIZAÇÃO DE INGREDIENTES'}};
+const V25_PAGES=Object.keys(V25_CFG);
+const v25Cfg=()=>V25_CFG[page]||V25_CFG['Utilização de ingredientes'];
 
 /* ============================== Menu =============================== */
 (function v25Menu(){
  ICON.tasks='<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>';
- if(!MENU.find(g=>g[0]===V25_GROUP))MENU.splice(1,0,[V25_GROUP,'tasks',[V25_PAGE]]);
+ const old=MENU.findIndex(g=>g[0]===V25_GROUP);if(old>=0)MENU.splice(old,1);
+ /* Entre "Cadastros" e "Administração" */
+ let at=MENU.findIndex(g=>g[0]==='Administração');if(at<0)at=MENU.length;
+ MENU.splice(at,0,[V25_GROUP,'tasks',[...V25_PAGES]]);
 })();
 
 /* ============================ Utilidades =========================== */
@@ -27,86 +40,96 @@ const v25Kg=n=>Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maxi
 const v25Num=v=>{const n=Number(String(v??'').replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:0;};
 const v25Slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
 
-const v25State={farm:'Todas',...v25MonthRange(v25CurMonth()),month:v25CurMonth(),text:'',showCanceled:false};
-
-function v25All(){return data.records[V25_PAGE]||[];}
-function v25Filtered(){const s=v25State,q=s.text.trim().toLowerCase();
+const v25States={};
+function v25S(){return v25States[page]??={farm:'Todas',...v25MonthRange(v25CurMonth()),month:v25CurMonth(),text:'',showCanceled:false};}
+const v25SrcType=new Map();
+function v25All(){const c=v25Cfg(),out=[];for(const t of [c.type,...c.legacy])for(const r of (data.records[t]||[])){v25SrcType.set(r._id,t);out.push(r);}return out;}
+const v25Item=r=>String(r.Ingrediente??r.Ração??'').trim();
+const v25Price=r=>v25Num(r['Valor unitário (R$/kg)']);
+const v25Value=r=>{const v=r['Valor total (R$)'];return v!==undefined&&v!==''?v25Num(v):Math.round(v25Num(r['Quantidade (kg)'])*v25Price(r)*100)/100;};
+const v25Money=n=>'R$ '+v25Kg(n);
+function v25Filtered(){const s=v25S(),q=s.text.trim().toLowerCase();
  return v25All().filter(r=>{
   if(!s.showCanceled&&r.Situação==='Cancelado')return false;
   if(s.farm!=='Todas'&&r.Granja!==s.farm)return false;
   const d=String(r.Data||'');if(s.from&&d<s.from)return false;if(s.to&&d>s.to)return false;
-  if(q&&!['Ração','Destino interno','Documento','Responsável','Observações'].some(k=>String(r[k]||'').toLowerCase().includes(q)))return false;
+  if(q&&!['Ingrediente','Ração','Destino interno','Documento','Responsável','Observações'].some(k=>String(r[k]||'').toLowerCase().includes(q)))return false;
   return true;}).sort((a,b)=>String(a.Data).localeCompare(String(b.Data))||String(a.Granja).localeCompare(String(b.Granja))||String(a._created||'').localeCompare(String(b._created||'')));}
-function v25Totals(list){const act=list.filter(r=>r.Situação!=='Cancelado');const t={total:0,count:act.length,byFarm:{},byFeed:new Map()};
- for(const f of V25_FARMS)t.byFarm[f]={kg:0,count:0};
- for(const r of act){const kg=v25Num(r['Quantidade (kg)']);t.total+=kg;const f=t.byFarm[r.Granja]||(t.byFarm[r.Granja]={kg:0,count:0});f.kg+=kg;f.count++;
-  const feed=String(r.Ração||'Sem ração informada').trim()||'Sem ração informada';if(!t.byFeed.has(feed))t.byFeed.set(feed,Object.fromEntries(V25_FARMS.map(x=>[x,0])));const row=t.byFeed.get(feed);row[r.Granja]=(row[r.Granja]||0)+kg;}
+function v25Totals(list){const act=list.filter(r=>r.Situação!=='Cancelado');const t={total:0,value:0,count:act.length,byFarm:{},byFeed:new Map()};
+ for(const f of V25_FARMS)t.byFarm[f]={kg:0,value:0,count:0};
+ for(const r of act){const kg=v25Num(r['Quantidade (kg)']),val=v25Value(r);t.total+=kg;t.value+=val;const f=t.byFarm[r.Granja]||(t.byFarm[r.Granja]={kg:0,value:0,count:0});f.kg+=kg;f.value+=val;f.count++;
+  const feed=v25Item(r)||'Sem ingrediente informado';if(!t.byFeed.has(feed))t.byFeed.set(feed,Object.fromEntries([...V25_FARMS.map(x=>[x,0]),...V25_FARMS.map(x=>['$'+x,0])]));const row=t.byFeed.get(feed);row[r.Granja]=(row[r.Granja]||0)+kg;row['$'+r.Granja]=(row['$'+r.Granja]||0)+val;}
  return t;}
-function v25PeriodLabel(){const s=v25State;if(s.month){const r=v25MonthRange(s.month);if(r.from===s.from&&r.to===s.to)return v25MonthName(s.month)+` (${v25BR(s.from)} a ${v25BR(s.to)})`;}
+function v25PeriodLabel(){const s=v25S();if(s.month){const r=v25MonthRange(s.month);if(r.from===s.from&&r.to===s.to)return v25MonthName(s.month)+` (${v25BR(s.from)} a ${v25BR(s.to)})`;}
  if(!s.from&&!s.to)return 'Todo o período';return `${s.from?v25BR(s.from):'início'} a ${s.to?v25BR(s.to):'hoje'}`;}
 function v25FarmHeader(){const g=(data.records['Dados da granja']||[])[0]||{};return g['Nome fantasia']||g['Razão social']||sessionUser?.farmName||'Granja';}
-function v25FeedNames(){const set=new Set();for(const f of (data.records['Formulações']||[]))if(f['Nome da ração'])set.add(String(f['Nome da ração']));for(const r of v25All())if(r.Ração)set.add(String(r.Ração));return [...set].sort((a,b)=>a.localeCompare(b,'pt-BR'));}
+function v25FeedNames(){const set=new Set();const addAll=(t,k)=>{for(const x of (data.records[t]||[]))if(x[k])set.add(String(x[k]).trim());};
+ addAll('Compra de ingredientes','Ingrediente');addAll('Movimentações de ingredientes','Ingrediente');addAll('Matérias-primas','Código / matéria-prima');addAll('Formulações','Nome da ração');
+ for(const c of Object.values(V25_CFG))for(const t of [c.type,...c.legacy])for(const r of (data.records[t]||[])){const n=v25Item(r);if(n)set.add(n);}return [...set].sort((a,b)=>a.localeCompare(b,'pt-BR'));}
 
 /* ============================== Tela =============================== */
-function v25Page(){const s=v25State,list=v25Filtered(),t=v25Totals(list),la=t.byFarm['Lago Azul'],sj=t.byFarm['São João'];
+function v25Page(){const c=v25Cfg(),s=v25S(),list=v25Filtered(),t=v25Totals(list),la=t.byFarm['Lago Azul'],sj=t.byFarm['São João'];
  const pct=x=>t.total>0?Math.round(x/t.total*1000)/10:0,pctBR=x=>pct(x).toLocaleString('pt-BR')+'%';
  const monthOpts=(()=>{const out=[];const d=new Date();d.setDate(1);for(let i=0;i<18;i++){const ym=v25Iso(d).slice(0,7);out.push(ym);d.setMonth(d.getMonth()-1);}if(s.month&&!out.includes(s.month))out.unshift(s.month);return out;})();
  const feedRows=[...t.byFeed.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
- content.innerHTML=shellHero(V25_PAGE,'Separação da ração utilizada entre a Granja Lago Azul e a Granja São João: lance, filtre por período e baixe em Excel ou PDF para o fechamento mensal (Agroceres).',V25_GROUP)+
- `<div class="v231-toolbar"><button type="button" class="primary-button" data-v25="new">+ Lançar utilização</button><button type="button" class="secondary-button" data-v25="xlsx">Baixar Excel</button><button type="button" class="secondary-button" data-v25="pdf">Baixar PDF</button></div>
+ content.innerHTML=shellHero(page,c.sub,V25_GROUP)+
+ `<div class="v231-toolbar"><button type="button" class="primary-button" data-v25="new">+ Lançar ${c.verb}</button><button type="button" class="secondary-button" data-v25="import">Importar do S2 (Excel/CSV)</button><button type="button" class="secondary-button" data-v25="xlsx">Baixar Excel</button><button type="button" class="secondary-button" data-v25="pdf">Baixar PDF</button><button type="button" class="secondary-button" data-v25="csv">Baixar CSV</button></div>
  <section class="panel v25-filters">
   <div class="v24-tabs">${['Todas',...V25_FARMS].map(f=>`<button type="button" class="${s.farm===f?'active':''}" data-v25="farm" data-farm="${esc(f)}">${f==='Todas'?'Todas as granjas':'Granja '+esc(f)}</button>`).join('')}</div>
   <div class="v25-filter-grid">
    <label class="field"><span>Mês de fechamento</span><select id="v25-month"><option value="">Período livre</option>${monthOpts.map(m=>`<option value="${m}" ${s.month===m?'selected':''}>${esc(v25MonthName(m))}</option>`).join('')}</select></label>
    <label class="field"><span>De</span><input type="date" id="v25-from" value="${esc(s.from)}"></label>
    <label class="field"><span>Até</span><input type="date" id="v25-to" value="${esc(s.to)}"></label>
-   <label class="field"><span>Buscar (ração, destino, documento)</span><input type="search" id="v25-text" value="${esc(s.text)}" placeholder="Ex.: Gestação, Galpão 3"></label>
+   <label class="field"><span>Buscar (ingrediente, destino, documento)</span><input type="search" id="v25-text" value="${esc(s.text)}" placeholder="Ex.: Milho, Galpão 3"></label>
   </div>
   <div class="v25-quick"><span>Atalhos:</span><button type="button" data-v25="quick" data-q="today">Hoje</button><button type="button" data-v25="quick" data-q="7">Últimos 7 dias</button><button type="button" data-v25="quick" data-q="month">Este mês</button><button type="button" data-v25="quick" data-q="prev">Mês anterior (fechamento)</button><button type="button" data-v25="quick" data-q="all">Tudo</button><label class="v25-check"><input type="checkbox" id="v25-canceled" ${s.showCanceled?'checked':''}> Mostrar cancelados</label></div>
  </section>
  <div class="module-metrics v25-metrics">
-  <div class="module-metric v25-la"><small>Granja Lago Azul</small><strong>${v25Kg(la.kg)} kg</strong><span>${la.count} lançamento(s) · ${pctBR(la.kg)}</span></div>
-  <div class="module-metric v25-sj"><small>Granja São João</small><strong>${v25Kg(sj.kg)} kg</strong><span>${sj.count} lançamento(s) · ${pctBR(sj.kg)}</span></div>
-  <div class="module-metric"><small>Total no período</small><strong>${v25Kg(t.total)} kg</strong><span>${esc(v25PeriodLabel())}</span></div>
+  <div class="module-metric v25-la"><small>Granja Lago Azul</small><strong>${v25Kg(la.kg)} kg</strong>${c.money?`<span class="v25-money">${v25Money(la.value)}</span>`:''}<span>${la.count} lançamento(s) · ${pctBR(la.kg)}</span></div>
+  <div class="module-metric v25-sj"><small>Granja São João</small><strong>${v25Kg(sj.kg)} kg</strong>${c.money?`<span class="v25-money">${v25Money(sj.value)}</span>`:''}<span>${sj.count} lançamento(s) · ${pctBR(sj.kg)}</span></div>
+  <div class="module-metric"><small>Total no período</small><strong>${v25Kg(t.total)} kg</strong>${c.money?`<span class="v25-money">${v25Money(t.value)}</span>`:''}<span>${esc(v25PeriodLabel())}</span></div>
  </div>
  ${t.total>0&&s.farm==='Todas'?`<div class="v25-split" aria-label="Divisão entre as granjas"><div class="v25-la-bar" style="width:${pct(la.kg)}%">${pct(la.kg)>=12?'Lago Azul '+pctBR(la.kg):''}</div><div class="v25-sj-bar" style="width:${pct(sj.kg)}%">${pct(sj.kg)>=12?'São João '+pctBR(sj.kg):''}</div></div>`:''}
- <section class="panel"><h3>Resumo por ração (kg)</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Ração / fórmula</th>${V25_FARMS.map(f=>`<th class="v25-num">${esc(f)}</th>`).join('')}<th class="v25-num">Total</th></tr></thead><tbody>${feedRows.map(([n,v])=>`<tr><td>${esc(n)}</td>${V25_FARMS.map(f=>`<td class="v25-num">${v25Kg(v[f])}</td>`).join('')}<td class="v25-num"><b>${v25Kg(V25_FARMS.reduce((a,f)=>a+v[f],0))}</b></td></tr>`).join('')||`<tr><td colspan="4">Nenhum lançamento no período.</td></tr>`}</tbody>${feedRows.length?`<tfoot><tr><th>Total</th>${V25_FARMS.map(f=>`<th class="v25-num">${v25Kg(t.byFarm[f].kg)}</th>`).join('')}<th class="v25-num">${v25Kg(t.total)}</th></tr></tfoot>`:''}</table></div></section>
- <section class="panel"><h3>Lançamentos (${list.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Data</th><th>Granja</th><th>Ração</th><th class="v25-num">Quantidade (kg)</th><th>Destino interno</th><th>Documento</th><th>Responsável</th><th>Ações</th></tr></thead><tbody>${list.map(r=>{const c=r.Situação==='Cancelado';return `<tr class="${c?'v25-canceled':''}"><td>${esc(v25BR(r.Data))}</td><td><span class="v25-tag ${r.Granja==='Lago Azul'?'v25-tag-la':'v25-tag-sj'}">${esc(r.Granja)}</span></td><td>${esc(r.Ração||'—')}</td><td class="v25-num"><b>${v25Kg(v25Num(r['Quantidade (kg)']))}</b></td><td>${esc(r['Destino interno']||'—')}</td><td>${esc(r.Documento||'—')}</td><td>${esc(r.Responsável||'—')}</td><td>${c?`<span class="muted" title="${esc(r['Motivo do cancelamento']||'')}">Cancelado</span> <button type="button" class="table-action" data-v25="restore" data-id="${esc(r._id)}">Reativar</button>`:`<button type="button" class="table-action" data-v25="edit" data-id="${esc(r._id)}">Editar</button> <button type="button" class="table-action" data-v25="cancel" data-id="${esc(r._id)}">Cancelar</button>`}</td></tr>`;}).join('')||'<tr><td colspan="8">Nenhum lançamento encontrado com esses filtros.</td></tr>'}</tbody></table></div></section>`;}
+ <section class="panel"><h3>Resumo por ingrediente</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Ingrediente</th>${V25_FARMS.map(f=>`<th class="v25-num">${esc(f)} (kg)</th>${c.money?`<th class="v25-num">${esc(f)} (R$)</th>`:''}`).join('')}<th class="v25-num">Total (kg)</th>${c.money?'<th class="v25-num">Total (R$)</th>':''}</tr></thead><tbody>${feedRows.map(([n,v])=>`<tr><td>${esc(n)}</td>${V25_FARMS.map(f=>`<td class="v25-num">${v25Kg(v[f])}</td>${c.money?`<td class="v25-num">${v25Kg(v['$'+f])}</td>`:''}`).join('')}<td class="v25-num"><b>${v25Kg(V25_FARMS.reduce((a,f)=>a+v[f],0))}</b></td>${c.money?`<td class="v25-num"><b>${v25Kg(V25_FARMS.reduce((a,f)=>a+v['$'+f],0))}</b></td>`:''}</tr>`).join('')||`<tr><td colspan="${c.money?7:4}">Nenhum lançamento no período.</td></tr>`}</tbody>${feedRows.length?`<tfoot><tr><th>Total</th>${V25_FARMS.map(f=>`<th class="v25-num">${v25Kg(t.byFarm[f].kg)}</th>${c.money?`<th class="v25-num">${v25Kg(t.byFarm[f].value)}</th>`:''}`).join('')}<th class="v25-num">${v25Kg(t.total)}</th>${c.money?`<th class="v25-num">${v25Kg(t.value)}</th>`:''}</tr></tfoot>`:''}</table></div></section>
+ <section class="panel"><h3>Lançamentos (${list.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Data</th><th>Granja</th><th>Ingrediente</th><th class="v25-num">Quantidade (kg)</th>${c.money?'<th class="v25-num">R$/kg</th><th class="v25-num">Total (R$)</th>':''}<th>Destino interno</th><th>Documento</th><th>Responsável</th><th>Ações</th></tr></thead><tbody>${list.map(r=>{const canc=r.Situação==='Cancelado';return `<tr class="${canc?'v25-canceled':''}"><td class="v25-nw">${esc(v25BR(r.Data))}</td><td><span class="v25-tag ${r.Granja==='Lago Azul'?'v25-tag-la':'v25-tag-sj'}">${esc(r.Granja)}</span></td><td>${esc(v25Item(r)||'—')}</td><td class="v25-num"><b>${v25Kg(v25Num(r['Quantidade (kg)']))}</b></td>${c.money?`<td class="v25-num">${r['Valor unitário (R$/kg)']!==undefined&&r['Valor unitário (R$/kg)']!==''?v25Num(r['Valor unitário (R$/kg)']).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}):'—'}</td><td class="v25-num"><b>${v25Kg(v25Value(r))}</b></td>`:''}<td>${esc(r['Destino interno']||'—')}</td><td>${esc(r.Documento||'—')}</td><td>${esc(r.Responsável||'—')}</td><td class="v25-nw">${canc?`<span class="muted" title="${esc(r['Motivo do cancelamento']||'')}">Cancelado</span> <button type="button" class="table-action" data-v25="restore" data-id="${esc(r._id)}">Reativar</button>`:`<button type="button" class="table-action" data-v25="edit" data-id="${esc(r._id)}">Editar</button> <button type="button" class="table-action" data-v25="cancel" data-id="${esc(r._id)}">Cancelar</button>`}</td></tr>`;}).join('')||`<tr><td colspan="${c.money?10:8}">Nenhum lançamento encontrado com esses filtros.</td></tr>`}</tbody></table></div></section>`;}
 
 /* ========================= Lançar / editar ========================= */
 function v25Modal(id,title,body,footer){document.getElementById(id)?.remove();modalOpen=true;document.body.insertAdjacentHTML('beforeend',`<div class="modal-overlay" id="${id}"><section class="editor-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="modal-close" data-v25="close" data-target="${id}" aria-label="Fechar">×</button></div><div class="v24-modal-body">${body}</div><div class="modal-footer">${footer}</div></section></div>`);}
 function v25Close(id){document.getElementById(id)?.remove();modalOpen=!!document.querySelector('.modal-overlay');}
-function v25Form(id='',keep={}){const r=v25All().find(x=>x._id===id)||{};const v=k=>r[k]??keep[k]??'';
- const farm=v('Granja')||(v25State.farm!=='Todas'?v25State.farm:'');
- v25Modal('v25-modal',id?'Editar utilização de ração':'Lançar utilização de ração',
+function v25Form(id='',keep={}){const c=v25Cfg(),r=v25All().find(x=>x._id===id)||{};const v=k=>r[k]??keep[k]??'';
+ const farm=v('Granja')||(v25S().farm!=='Todas'?v25S().farm:'');
+ v25Modal('v25-modal',(id?'Editar ':'Lançar ')+c.verb+' de ingredientes',
  `<form id="v25-form" class="form-grid" data-id="${esc(id)}">
   <fieldset class="v25-farm-pick"><legend>Granja de destino *</legend>${V25_FARMS.map(f=>`<label class="${f==='Lago Azul'?'v25-pick-la':'v25-pick-sj'}"><input type="radio" name="Granja" value="${esc(f)}" ${farm===f?'checked':''} required> Granja ${esc(f)}</label>`).join('')}</fieldset>
   <label class="field"><span>Data *</span><input type="date" name="Data" value="${esc(v('Data')||v25Today())}" required></label>
   <label class="field"><span>Quantidade (kg) *</span><input type="number" name="Quantidade (kg)" min="0.01" step="0.01" inputmode="decimal" value="${esc(id?v('Quantidade (kg)'):'')}" required></label>
-  <label class="field"><span>Ração / fórmula *</span><input name="Ração" list="v25-feeds" value="${esc(v('Ração'))}" required maxlength="120"><datalist id="v25-feeds">${v25FeedNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+  <label class="field"><span>Ingrediente *</span><input name="Ingrediente" list="v25-feeds" value="${esc(v25Item(r)||keep.Ingrediente||'')}" required maxlength="120"><datalist id="v25-feeds">${v25FeedNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+  ${c.money?`<label class="field"><span>Valor unitário (R$/kg) *</span><input type="number" name="Valor unitário (R$/kg)" min="0" step="0.0001" inputmode="decimal" value="${esc(id?v('Valor unitário (R$/kg)'):(keep['Valor unitário (R$/kg)']??''))}" required></label><div class="field v25-total-box"><span>Valor total</span><strong id="v25-total">R$ 0,00</strong></div>`:''}
   <label class="field"><span>Destino interno (galpão, lote ou silo)</span><input name="Destino interno" value="${esc(v('Destino interno'))}" maxlength="120"></label>
   <label class="field"><span>Documento (ordem, romaneio ou NF)</span><input name="Documento" value="${esc(id?v('Documento'):'')}" maxlength="80"></label>
   <label class="field"><span>Responsável</span><input name="Responsável" value="${esc(v('Responsável')||sessionUser?.name||'')}" maxlength="120"></label>
   <label class="field v25-wide"><span>Observações</span><textarea name="Observações" rows="2" maxlength="600">${esc(id?v('Observações'):'')}</textarea></label>
  </form>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="v25-modal">Cancelar</button>${id?'':'<button type="button" class="secondary-button" data-v25="save" data-again="1">Salvar e lançar outro</button>'}<button type="button" class="primary-button" data-v25="save">Salvar lançamento</button>`);
- document.querySelector(farm?'#v25-form input[name="Quantidade (kg)"]':'#v25-form input[name="Granja"]')?.focus();}
-async function v25Put(rec){await api('/api/records',{method:'POST',body:JSON.stringify({id:rec._id,type:V25_PAGE,value:rec})});data.records[V25_PAGE]??=[];const i=data.records[V25_PAGE].findIndex(x=>x._id===rec._id);if(i>=0)data.records[V25_PAGE][i]=rec;else data.records[V25_PAGE].unshift(rec);}
+ v25CalcTotal();document.querySelector(farm?'#v25-form input[name="Quantidade (kg)"]':'#v25-form input[name="Granja"]')?.focus();}
+function v25CalcTotal(){const o=document.getElementById('v25-total'),f=document.getElementById('v25-form');if(!o||!f)return;o.textContent=v25Money(Math.round(v25Num(f.elements['Quantidade (kg)'].value)*v25Num(f.elements['Valor unitário (R$/kg)'].value)*100)/100);}
+async function v25Put(rec){const type=v25SrcType.get(rec._id)||v25Cfg().type;await api('/api/records',{method:'POST',body:JSON.stringify({id:rec._id,type,value:rec})});v25SrcType.set(rec._id,type);data.records[type]??=[];const i=data.records[type].findIndex(x=>x._id===rec._id);if(i>=0)data.records[type][i]=rec;else data.records[type].unshift(rec);}
 async function v25Save(again,btnEl){const form=document.getElementById('v25-form');if(!form||!form.reportValidity())return;const id=form.dataset.id;const values=Object.fromEntries(new FormData(form));
  const kg=v25Num(values['Quantidade (kg)']);if(!(kg>0))return notify('Informe uma quantidade maior que zero.',true);
  if(!V25_FARMS.includes(values.Granja))return notify('Escolha a granja de destino.',true);
  for(const k of Object.keys(values))values[k]=String(values[k]).trim();values['Quantidade (kg)']=Math.round(kg*100)/100;
+ if(v25Cfg().money){const pr=v25Num(values['Valor unitário (R$/kg)']);if(!(pr>=0))return notify('Informe o valor unitário.',true);values['Valor unitário (R$/kg)']=pr;values['Valor total (R$)']=Math.round(kg*pr*100)/100;}
  const old=v25All().find(x=>x._id===id);const now=new Date().toISOString();
- const rec={...(old||{}),...values,Situação:old?.Situação||'Ativo',_id:id||crypto.randomUUID(),_created:old?._created||now,_updated:now,'Lançado por':old?.['Lançado por']||sessionUser?.username||''};
+ const base={...(old||{})};delete base.Ração;const rec={...base,...values,Situação:old?.Situação||'Ativo',_id:id||crypto.randomUUID(),_created:old?._created||now,_updated:now,'Lançado por':old?.['Lançado por']||sessionUser?.username||''};
  btnEl&&(btnEl.disabled=true);
  try{await v25Put(rec);}catch(e){btnEl&&(btnEl.disabled=false);return notify('Não foi possível salvar: '+e.message,true);}
  v25Close('v25-modal');
- if(rec.Data&&((v25State.from&&rec.Data<v25State.from)||(v25State.to&&rec.Data>v25State.to)))notify(`Lançamento salvo (${v25Kg(rec['Quantidade (kg)'])} kg para ${rec.Granja}). A data ${v25BR(rec.Data)} está fora do período filtrado.`);
+ if(rec.Data&&((v25S().from&&rec.Data<v25S().from)||(v25S().to&&rec.Data>v25S().to)))notify(`Lançamento salvo (${v25Kg(rec['Quantidade (kg)'])} kg para ${rec.Granja}). A data ${v25BR(rec.Data)} está fora do período filtrado.`);
  else notify(`Lançamento salvo: ${v25Kg(rec['Quantidade (kg)'])} kg para a Granja ${rec.Granja}.`);
  render();
- if(again)v25Form('',{Data:rec.Data,Granja:rec.Granja,Ração:rec.Ração,'Destino interno':rec['Destino interno'],Responsável:rec.Responsável});}
+ if(again)v25Form('',{Data:rec.Data,Granja:rec.Granja,Ingrediente:rec.Ingrediente,'Valor unitário (R$/kg)':rec['Valor unitário (R$/kg)'],'Destino interno':rec['Destino interno'],Responsável:rec.Responsável});}
 function v25CancelForm(id){const r=v25All().find(x=>x._id===id);if(!r)return;
- v25Modal('v25-cancel','Cancelar lançamento',`<p>${esc(v25BR(r.Data))} · Granja ${esc(r.Granja)} · ${esc(r.Ração||'')} · <b>${v25Kg(v25Num(r['Quantidade (kg)']))} kg</b></p><p class="muted">O lançamento não é apagado: fica marcado como cancelado, sai dos totais e dos arquivos e pode ser reativado.</p><form id="v25-cancel-form"><label class="field"><span>Motivo *</span><input name="motivo" required maxlength="200" placeholder="Ex.: lançado em duplicidade"></label></form>`,
+ v25Modal('v25-cancel','Cancelar lançamento',`<p>${esc(v25BR(r.Data))} · Granja ${esc(r.Granja)} · ${esc(v25Item(r))} · <b>${v25Kg(v25Num(r['Quantidade (kg)']))} kg</b></p><p class="muted">O lançamento não é apagado: fica marcado como cancelado, sai dos totais e dos arquivos e pode ser reativado.</p><form id="v25-cancel-form"><label class="field"><span>Motivo *</span><input name="motivo" required maxlength="200" placeholder="Ex.: lançado em duplicidade"></label></form>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="v25-cancel">Voltar</button><button type="button" class="primary-button" data-v25="confirmCancel" data-id="${esc(id)}">Cancelar lançamento</button>`);
  document.querySelector('#v25-cancel-form input')?.focus();}
 async function v25SetStatus(id,status,reason=''){const r=v25All().find(x=>x._id===id);if(!r)return;const now=new Date().toISOString();
@@ -114,11 +137,11 @@ async function v25SetStatus(id,status,reason=''){const r=v25All().find(x=>x._id=
  await v25Put(rec);v25Close('v25-cancel');render();notify(status==='Cancelado'?'Lançamento cancelado.':'Lançamento reativado.');}
 
 /* ======================== Dados para exportar ======================= */
-function v25Report(){const list=v25Filtered().filter(r=>r.Situação!=='Cancelado'),t=v25Totals(list);const s=v25State;
- return {list,t,farmName:v25FarmHeader(),period:v25PeriodLabel(),scope:s.farm==='Todas'?'Lago Azul e São João':'Granja '+s.farm,
+function v25Report(){const c=v25Cfg(),list=v25Filtered().filter(r=>r.Situação!=='Cancelado'),t=v25Totals(list);const s=v25S();
+ return {list,t,money:c.money,title:page,docTitle:c.docTitle,farm:s.farm,farmName:v25FarmHeader(),period:v25PeriodLabel(),scope:s.farm==='Todas'?'Lago Azul e São João':'Granja '+s.farm,
   emitted:new Date().toLocaleString('pt-BR'),by:sessionUser?.name||sessionUser?.username||'',
   feeds:[...t.byFeed.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')),
-  file:`Utilizacao_racao_${s.farm==='Todas'?'LagoAzul_SaoJoao':v25Slug(s.farm)}_${s.month&&v25MonthRange(s.month).from===s.from&&v25MonthRange(s.month).to===s.to?s.month:(s.from||'inicio')+'_a_'+(s.to||'hoje')}`};}
+  file:`${c.file}_${s.farm==='Todas'?'LagoAzul_SaoJoao':v25Slug(s.farm)}_${s.month&&v25MonthRange(s.month).from===s.from&&v25MonthRange(s.month).to===s.to?s.month:(s.from||'inicio')+'_a_'+(s.to||'hoje')}`};}
 
 /* ================== Excel (.xlsx) sem biblioteca ==================== */
 const V25_CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -141,26 +164,27 @@ function v25Sheet(rows,widths,opts={}){const xml=[];rows.forEach((row,ri)=>{if(!
   xml.push(`<row r="${ri+1}">${cells}</row>`);});
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${opts.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opts.freeze}" topLeftCell="A${opts.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:''}<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml.join('')}</sheetData>${opts.filter?`<autoFilter ref="${opts.filter}"/>`:''}${opts.merges?.length?`<mergeCells count="${opts.merges.length}">${opts.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;}
 function v25XlsxBlob(rep){
- const head=[[{v:rep.farmName,s:1}],[{v:'Utilização de ração — '+rep.scope,s:2}],[{v:'Período: '+rep.period,s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · AGROVELYX`,s:2}],null];
+ const head=[[{v:rep.farmName,s:1}],[{v:rep.title+' — '+rep.scope,s:2}],[{v:'Período: '+rep.period,s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · AGROVELYX`,s:2}],null];
  // Aba 1 — Lançamentos
- const H=['Data','Granja','Ração / fórmula','Quantidade (kg)','Destino interno','Documento','Responsável','Observações'];
+ const M$=rep.money;const H=['Data','Granja','Ingrediente','Quantidade (kg)',...(M$?['Valor unitário (R$/kg)','Valor total (R$)']:[]),'Destino interno','Documento','Responsável','Observações'];const LC=v25Col(H.length-1),QC=3;
  const r1=[...head,H.map(h=>({v:h,s:3}))];const first=r1.length+1;
- for(const r of rep.list)r1.push([{v:v25Serial(r.Data),s:6},{v:r.Granja,s:r.Granja==='Lago Azul'?9:10},{v:r.Ração||'',s:4},{v:v25Num(r['Quantidade (kg)']),s:5},{v:r['Destino interno']||'',s:4},{v:r.Documento||'',s:4},{v:r.Responsável||'',s:4},{v:r.Observações||'',s:4}]);
+ for(const r of rep.list)r1.push([{v:v25Serial(r.Data),s:6},{v:r.Granja,s:r.Granja==='Lago Azul'?9:10},{v:v25Item(r),s:4},{v:v25Num(r['Quantidade (kg)']),s:5},...(M$?[{v:v25Price(r),s:11},{v:v25Value(r),s:5}]:[]),{v:r['Destino interno']||'',s:4},{v:r.Documento||'',s:4},{v:r.Responsável||'',s:4},{v:r.Observações||'',s:4}]);
  const last=r1.length;r1.push(null);
- for(const f of V25_FARMS)if(rep.list.some(r=>r.Granja===f)||v25State.farm==='Todas')r1.push([null,null,{v:'Total Granja '+f,s:7},{v:Math.round(rep.t.byFarm[f].kg*100)/100,s:8}]);
- r1.push([null,null,{v:'Total geral',s:7},{v:Math.round(rep.t.total*100)/100,s:8}]);
- const s1=v25Sheet(r1,[12,13,30,16,24,18,20,36],{freeze:first-1,filter:`A${first-1}:H${Math.max(last,first-1)}`});
+ const R2=n=>Math.round(n*100)/100;
+ for(const f of V25_FARMS)if(rep.farm==='Todas'||f===rep.farm)r1.push([null,null,{v:'Total Granja '+f,s:7},{v:R2(rep.t.byFarm[f].kg),s:8},...(M$?[{v:'',s:7},{v:R2(rep.t.byFarm[f].value),s:8}]:[])]);
+ if(rep.farm==='Todas')r1.push([null,null,{v:'Total geral',s:7},{v:R2(rep.t.total),s:8},...(M$?[{v:'',s:7},{v:R2(rep.t.value),s:8}]:[])]);
+ const s1=v25Sheet(r1,[12,13,30,16,...(M$?[16,18]:[]),24,18,20,36],{freeze:first-1,filter:`A${first-1}:${LC}${Math.max(last,first-1)}`});
  // Aba 2 — Resumo por granja e ração
- const r2=[...head,[{v:'Ração / fórmula',s:3},...V25_FARMS.map(f=>({v:f+' (kg)',s:3})),{v:'Total (kg)',s:3}]];
- for(const [n,v] of rep.feeds)r2.push([{v:n,s:4},...V25_FARMS.map(f=>({v:Math.round(v[f]*100)/100,s:5})),{v:Math.round(V25_FARMS.reduce((a,f)=>a+v[f],0)*100)/100,s:8}]);
- r2.push([{v:'Total',s:7},...V25_FARMS.map(f=>({v:Math.round(rep.t.byFarm[f].kg*100)/100,s:8})),{v:Math.round(rep.t.total*100)/100,s:8}]);
- r2.push(null,[{v:'Lançamentos',s:7},...V25_FARMS.map(f=>({v:rep.t.byFarm[f].count,s:4})),{v:rep.t.count,s:4}]);
- const s2=v25Sheet(r2,[34,18,18,18]);
- const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B412B"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF55665C"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF163D2B"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBFA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBF0D9"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFC9D6CD"/></left><right style="thin"><color rgb="FFC9D6CD"/></right><top style="thin"><color rgb="FFC9D6CD"/></top><bottom style="thin"><color rgb="FFC9D6CD"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11"><xf xfId="0" borderId="0" fillId="0" fontId="0" numFmtId="0"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="1" applyFont="1"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="2" applyFont="1"/><xf xfId="0" numFmtId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fillId="0" fontId="0" numFmtId="0" borderId="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left"/></xf><xf xfId="0" numFmtId="0" fontId="4" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" numFmtId="164" fontId="4" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="5" borderId="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ const r2=[...head,[{v:'Ingrediente',s:3},...V25_FARMS.flatMap(f=>[{v:f+' (kg)',s:3},...(M$?[{v:f+' (R$)',s:3}]:[])]),{v:'Total (kg)',s:3},...(M$?[{v:'Total (R$)',s:3}]:[])]];
+ for(const [n,v] of rep.feeds)r2.push([{v:n,s:4},...V25_FARMS.flatMap(f=>[{v:R2(v[f]),s:5},...(M$?[{v:R2(v['$'+f]),s:5}]:[])]),{v:R2(V25_FARMS.reduce((a,f)=>a+v[f],0)),s:8},...(M$?[{v:R2(V25_FARMS.reduce((a,f)=>a+v['$'+f],0)),s:8}]:[])]);
+ r2.push([{v:'Total',s:7},...V25_FARMS.flatMap(f=>[{v:R2(rep.t.byFarm[f].kg),s:8},...(M$?[{v:R2(rep.t.byFarm[f].value),s:8}]:[])]),{v:R2(rep.t.total),s:8},...(M$?[{v:R2(rep.t.value),s:8}]:[])]);
+ r2.push(null,[{v:'Lançamentos',s:7},...V25_FARMS.flatMap(f=>[{v:rep.t.byFarm[f].count,s:4},...(M$?[{v:'',s:4}]:[])]),{v:rep.t.count,s:4},...(M$?[{v:'',s:4}]:[])]);
+ const s2=v25Sheet(r2,[34,...Array(M$?6:3).fill(17)]);
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0.00##"/></numFmts><fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B412B"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF55665C"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF163D2B"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBFA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBF0D9"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFC9D6CD"/></left><right style="thin"><color rgb="FFC9D6CD"/></right><top style="thin"><color rgb="FFC9D6CD"/></top><bottom style="thin"><color rgb="FFC9D6CD"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf xfId="0" borderId="0" fillId="0" fontId="0" numFmtId="0"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="1" applyFont="1"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="2" applyFont="1"/><xf xfId="0" numFmtId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fillId="0" fontId="0" numFmtId="0" borderId="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left"/></xf><xf xfId="0" numFmtId="0" fontId="4" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" numFmtId="164" fontId="4" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="5" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="166" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
  return v25Zip([
   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-  ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Lançamentos" sheetId="1" r:id="rId1"/><sheet name="Resumo por granja" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Lançamentos'!$A$${first-1}:$H$${Math.max(last,first-1)}</definedName></definedNames></workbook>`],
+  ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Lançamentos" sheetId="1" r:id="rId1"/><sheet name="Resumo por granja" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Lançamentos'!$A$${first-1}:$${LC}$${Math.max(last,first-1)}</definedName></definedNames></workbook>`],
   ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
   ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',s1],['xl/worksheets/sheet2.xml',s2]]);}
 
@@ -175,7 +199,7 @@ function v25PdfBlob(rep){
  const rgb=(h)=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255].map(n=>n.toFixed(3)).join(' ');
  const text=(s,x,yy,size=9,bold=false,color='#143b2b',align='left',maxW=0)=>{if(maxW)s=v25Fit(s,maxW,size,bold);const w=v25TW(s,size,bold);const xx=align==='right'?x-w:align==='center'?x-w/2:x;ops.push(`BT ${rgb(color)} rg /${bold?'F2':'F1'} ${size} Tf ${xx.toFixed(2)} ${yy.toFixed(2)} Td ${v25PStr(s)} Tj ET`);};
  const rect=(x,yy,w,h,fill,stroke)=>{if(fill)ops.push(`${rgb(fill)} rg ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);if(stroke)ops.push(`${rgb(stroke)} RG 0.5 w ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`);};
- const newPage=()=>{ops=[];pages.push(ops);rect(0,H-6,W,6,'#163d2b');text(rep.farmName,M,H-34,15,true,'#0b412b');text('UTILIZAÇÃO DE RAÇÃO — '+rep.scope.toUpperCase(),M,H-50,10,true,'#2f5d45');text('Período: '+rep.period,W-M,H-34,9,false,'#55665c','right');text(`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''}`,W-M,H-48,8,false,'#55665c','right');ops.push(`${rgb('#c9d6cd')} RG 0.8 w ${M} ${H-60} m ${W-M} ${H-60} l S`);y=H-78;};
+ const newPage=()=>{ops=[];pages.push(ops);rect(0,H-6,W,6,'#163d2b');text(rep.farmName,M,H-34,15,true,'#0b412b');text(rep.docTitle+' — '+rep.scope.toUpperCase(),M,H-50,10,true,'#2f5d45');text('Período: '+rep.period,W-M,H-34,9,false,'#55665c','right');text(`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''}`,W-M,H-48,8,false,'#55665c','right');ops.push(`${rgb('#c9d6cd')} RG 0.8 w ${M} ${H-60} m ${W-M} ${H-60} l S`);y=H-78;};
  const table=(cols,rows,opts={})=>{const rh=17,hh=20;const head=()=>{rect(M,y-hh+5,W-2*M,hh,'#163d2b');let x=M;for(const c of cols){text(c.h,c.align==='right'?x+c.w-5:x+5,y-9,8,true,'#ffffff',c.align||'left',c.w-10);x+=c.w;}y-=hh;};
   if(opts.title){if(y<M+60){newPage();}text(opts.title,M,y,11,true,'#0b412b');y-=14;}
   if(y<M+hh+rh+20)newPage();head();
@@ -186,17 +210,20 @@ function v25PdfBlob(rep){
   y-=16;};
  newPage();
  // Cartões de total
- const cw=(W-2*M-24)/3,cards=[['GRANJA LAGO AZUL',rep.t.byFarm['Lago Azul'],'#dcebfa','#1f4f86'],['GRANJA SÃO JOÃO',rep.t.byFarm['São João'],'#fbf0d9','#7a5512'],['TOTAL NO PERÍODO',{kg:rep.t.total,count:rep.t.count},'#e6f0e9','#0b412b']];
- cards.forEach(([l,v,bg,fg],i)=>{const x=M+i*(cw+12);rect(x,y-44,cw,52,bg,null);text(l,x+12,y-6,8,true,fg);text(v25Kg(v.kg)+' kg',x+12,y-26,16,true,fg);text(v.count+' lançamento(s)'+(rep.t.total>0&&i<2?` · ${(v.kg/rep.t.total*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}%`:''),x+12,y-39,8,false,'#55665c');});
+ const cw=(W-2*M-24)/3,cards=[['GRANJA LAGO AZUL',rep.t.byFarm['Lago Azul'],'#dcebfa','#1f4f86'],['GRANJA SÃO JOÃO',rep.t.byFarm['São João'],'#fbf0d9','#7a5512'],['TOTAL NO PERÍODO',{kg:rep.t.total,value:rep.t.value,count:rep.t.count},'#e6f0e9','#0b412b']];
+ cards.forEach(([l,v,bg,fg],i)=>{const x=M+i*(cw+12);rect(x,y-44,cw,52,bg,null);text(l,x+12,y-6,8,true,fg);text(v25Kg(v.kg)+' kg'+(rep.money?'  ·  '+v25Money(v.value):''),x+12,y-26,rep.money?13:16,true,fg,'left',cw-20);text(v.count+' lançamento(s)'+(rep.t.total>0&&i<2?` · ${(v.kg/rep.t.total*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}%`:''),x+12,y-39,8,false,'#55665c');});
  y-=68;
- const fw=W-2*M-3*120;
- table([{h:'Ração / fórmula',w:fw},...V25_FARMS.map(f=>({h:f+' (kg)',w:120,align:'right'})),{h:'Total (kg)',w:120,align:'right',bold:true}],
-  [...rep.feeds.map(([n,v])=>[n,...V25_FARMS.map(f=>v25Kg(v[f])),v25Kg(V25_FARMS.reduce((a,f)=>a+v[f],0))]),Object.assign(['Total',...V25_FARMS.map(f=>v25Kg(rep.t.byFarm[f].kg)),v25Kg(rep.t.total)],{_total:true})],{title:'Resumo por ração'});
- const lw=W-2*M;const cols=[{h:'Data',w:62},{h:'Granja',w:72},{h:'Ração / fórmula',w:170},{h:'Qtde (kg)',w:82,align:'right',bold:true},{h:'Destino interno',w:120},{h:'Documento',w:90},{h:'Responsável',w:0}];cols[6].w=lw-cols.slice(0,6).reduce((a,c)=>a+c.w,0);
- const rows=rep.list.map(r=>Object.assign([v25BR(r.Data),r.Granja,r.Ração||'',v25Kg(v25Num(r['Quantidade (kg)'])),r['Destino interno']||'',r.Documento||'',r.Responsável||''],{_fill:r.Granja==='Lago Azul'?null:null}));
- for(const f of V25_FARMS)if(v25State.farm==='Todas'||f===v25State.farm)rows.push(Object.assign(['','Total '+f,'',v25Kg(rep.t.byFarm[f].kg),'','',''],{_total:true}));
- if(v25State.farm==='Todas')rows.push(Object.assign(['','Total geral','',v25Kg(rep.t.total),'','',''],{_total:true}));
- table(cols,rows.length?rows:[['','Nenhum lançamento no período','','','','','']],{title:'Lançamentos'});
+ const M$=rep.money,nc=M$?6:3,ncw=M$?86:120,fw=W-2*M-nc*ncw;
+ table([{h:'Ingrediente',w:fw},...V25_FARMS.flatMap(f=>[{h:f+' (kg)',w:ncw,align:'right'},...(M$?[{h:f+' (R$)',w:ncw,align:'right'}]:[])]),{h:'Total (kg)',w:ncw,align:'right',bold:true},...(M$?[{h:'Total (R$)',w:ncw,align:'right',bold:true}]:[])],
+  [...rep.feeds.map(([n,v])=>[n,...V25_FARMS.flatMap(f=>[v25Kg(v[f]),...(M$?[v25Kg(v['$'+f])]:[])]),v25Kg(V25_FARMS.reduce((a,f)=>a+v[f],0)),...(M$?[v25Kg(V25_FARMS.reduce((a,f)=>a+v['$'+f],0))]:[])]),Object.assign(['Total',...V25_FARMS.flatMap(f=>[v25Kg(rep.t.byFarm[f].kg),...(M$?[v25Kg(rep.t.byFarm[f].value)]:[])]),v25Kg(rep.t.total),...(M$?[v25Kg(rep.t.value)]:[])],{_total:true})],{title:'Resumo por ingrediente'});
+ const lw=W-2*M;const cols=M$?[{h:'Data',w:58},{h:'Granja',w:64},{h:'Ingrediente',w:140},{h:'Qtde (kg)',w:72,align:'right',bold:true},{h:'R$/kg',w:58,align:'right'},{h:'Total (R$)',w:80,align:'right',bold:true},{h:'Destino interno',w:100},{h:'Documento',w:80},{h:'Responsável',w:0}]
+  :[{h:'Data',w:62},{h:'Granja',w:72},{h:'Ingrediente',w:170},{h:'Qtde (kg)',w:82,align:'right',bold:true},{h:'Destino interno',w:120},{h:'Documento',w:90},{h:'Responsável',w:0}];
+ const li=cols.length-1;cols[li].w=lw-cols.slice(0,li).reduce((a,c)=>a+c.w,0);const blank=()=>Array(cols.length).fill('');
+ const rows=rep.list.map(r=>[v25BR(r.Data),r.Granja,v25Item(r),v25Kg(v25Num(r['Quantidade (kg)'])),...(M$?[v25Price(r).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}),v25Kg(v25Value(r))]:[]),r['Destino interno']||'',r.Documento||'',r.Responsável||'']);
+ const totRow=(label,kg,val)=>{const x=blank();x[2]=label;x[3]=v25Kg(kg);if(M$)x[5]=v25Kg(val);x._total=true;return x;};
+ for(const f of V25_FARMS)if(rep.farm==='Todas'||f===rep.farm)rows.push(totRow('Total '+f,rep.t.byFarm[f].kg,rep.t.byFarm[f].value));
+ if(rep.farm==='Todas')rows.push(totRow('Total geral',rep.t.total,rep.t.value));
+ table(cols,rows,{title:'Lançamentos'});
  // Rodapé com numeração
  pages.forEach((p,i)=>{ops=p;ops.push(`${rgb('#c9d6cd')} RG 0.5 w ${M} ${M-8} m ${W-M} ${M-8} l S`);text('AGROVELYX Suínos · Stratéchne',M,M-20,7.5,false,'#7b8b81');text(`Página ${i+1} de ${pages.length}`,W-M,M-20,7.5,false,'#7b8b81','right');});
  // Montagem do arquivo
@@ -204,18 +231,22 @@ function v25PdfBlob(rep){
  const cat=add(''),pagesId=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const kids=[];for(const p of pages){const st=p.join('\n');const c=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`));}
  objs[cat-1]=`<< /Type /Catalog /Pages ${pagesId} 0 R >>`;objs[pagesId-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
- const info=add(`<< /Title ${v25PStr('Utilização de ração — '+rep.scope+' — '+rep.period)} /Producer (AGROVELYX) >>`);
+ const info=add(`<< /Title ${v25PStr(rep.title+' — '+rep.scope+' — '+rep.period)} /Producer (AGROVELYX) >>`);
  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const xref=[];objs.forEach((o,i)=>{xref.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`;});
  const xs=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${xref.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xs}\n%%EOF`;
  const u8=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u8[i]=out.charCodeAt(i)&255;return new Blob([u8],{type:'application/pdf'});}
 
 function v25Download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
+function v25CsvBlob(rep){const cell=x=>{const t=typeof x==='number'?x.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:4}):String(x??'');return /[";\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+ const H=['Data','Granja','Ingrediente','Quantidade (kg)',...(rep.money?['Valor unitário (R$/kg)','Valor total (R$)']:[]),'Destino interno','Documento','Responsável','Observações','Origem'];
+ const rows=rep.list.map(r=>[v25BR(r.Data),r.Granja,v25Item(r),v25Num(r['Quantidade (kg)']),...(rep.money?[v25Price(r),v25Value(r)]:[]),r['Destino interno']||'',r.Documento||'',r.Responsável||'',r.Observações||'',r.Origem||'Lançamento manual']);
+ return new Blob(['\ufeff'+[H,...rows].map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});}
 function v25Export(kind){const rep=v25Report();if(!rep.list.length)return notify('Nenhum lançamento ativo com esses filtros para baixar.',true);
- if(kind==='xlsx')v25Download(v25XlsxBlob(rep),rep.file+'.xlsx');else v25Download(v25PdfBlob(rep),rep.file+'.pdf');
- notify(`${kind==='xlsx'?'Excel':'PDF'} gerado com ${rep.list.length} lançamento(s) · ${v25Kg(rep.t.total)} kg.`);}
+ v25Download(kind==='xlsx'?v25XlsxBlob(rep):kind==='csv'?v25CsvBlob(rep):v25PdfBlob(rep),rep.file+'.'+kind);
+ notify(`${kind==='xlsx'?'Excel':kind==='csv'?'CSV':'PDF'} gerado com ${rep.list.length} lançamento(s) · ${v25Kg(rep.t.total)} kg.`);}
 
 /* ============================ Integração =========================== */
-const v25OldRenderRecords=renderRecords;renderRecords=function(){if(page===V25_PAGE)return v25Page();return v25OldRenderRecords();};
+const v25OldRenderRecords=renderRecords;renderRecords=function(){if(V25_CFG[page])return v25Page();return v25OldRenderRecords();};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-v25]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.v25,id=b.dataset.id;try{switch(a){
  case 'new':v25Form();break;
  case 'edit':v25Form(id);break;
@@ -224,16 +255,76 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-v25]
  case 'cancel':v25CancelForm(id);break;
  case 'confirmCancel':{const m=document.querySelector('#v25-cancel-form input');if(!m.reportValidity())break;b.disabled=true;await v25SetStatus(id,'Cancelado',m.value.trim());break;}
  case 'restore':await v25SetStatus(id,'Ativo');break;
- case 'farm':v25State.farm=b.dataset.farm;render();break;
+ case 'farm':v25S().farm=b.dataset.farm;render();break;
  case 'quick':{const q=b.dataset.q,t=v25Today();let from='',to='',month='';
   if(q==='today'){from=to=t;}else if(q==='7'){const d=new Date();d.setDate(d.getDate()-6);from=v25Iso(d);to=t;}else if(q==='month'){month=v25CurMonth();}else if(q==='prev'){month=v25PrevMonth();}
-  if(month)({from,to}=v25MonthRange(month));Object.assign(v25State,{from,to,month});render();break;}
+  if(month)({from,to}=v25MonthRange(month));Object.assign(v25S(),{from,to,month});render();break;}
  case 'xlsx':v25Export('xlsx');break;
  case 'pdf':v25Export('pdf');break;
+ case 'csv':v25Export('csv');break;
+ case 'import':v25PickImport();break;
+ case 'impRun':await v25RunImport(b);break;
+ case 'impFarmAll':for(const r of v25Imp.rows)if(!r.farm&&!r.dup)r.farm=b.dataset.farm;v25ImportModal();break;
  }}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
-document.addEventListener('change',e=>{const t=e.target;if(page!==V25_PAGE)return;
- if(t.id==='v25-month'){v25State.month=t.value;if(t.value)Object.assign(v25State,v25MonthRange(t.value));render();}
- else if(t.id==='v25-from'||t.id==='v25-to'){v25State[t.id==='v25-from'?'from':'to']=t.value;v25State.month='';render();}
- else if(t.id==='v25-canceled'){v25State.showCanceled=t.checked;render();}});
-let v25Typing;document.addEventListener('input',e=>{if(e.target.id!=='v25-text')return;clearTimeout(v25Typing);v25Typing=setTimeout(()=>{v25State.text=e.target.value;render();const i=document.getElementById('v25-text');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},350);});
+document.addEventListener('change',e=>{const t=e.target;if(!V25_CFG[page])return;const s=v25S();
+ if(t.id==='v25-month'){s.month=t.value;if(t.value)Object.assign(s,v25MonthRange(t.value));render();}
+ else if(t.id==='v25-from'||t.id==='v25-to'){s[t.id==='v25-from'?'from':'to']=t.value;s.month='';render();}
+ else if(t.id==='v25-canceled'){s.showCanceled=t.checked;render();}});
+let v25Typing;document.addEventListener('input',e=>{if(e.target.closest?.('#v25-form'))v25CalcTotal();if(e.target.id!=='v25-text')return;clearTimeout(v25Typing);v25Typing=setTimeout(()=>{v25S().text=e.target.value;render();const i=document.getElementById('v25-text');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},350);});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest?.('#v25-form')&&e.target.tagName!=='TEXTAREA'){e.preventDefault();document.querySelector('#v25-modal [data-v25="save"]:not([data-again])')?.click();}});
+
+/* ===================== Importação do S2 (Excel .xlsx ou CSV) ===================== */
+let v25Imp=null;
+const v25N=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9$\/%]+/g,' ').trim();
+const V25_COLS=[['date','Data'],['farm','Granja'],['item','Ingrediente'],['qty','Quantidade (kg)'],['price','Valor unitário (R$/kg)'],['value','Valor total (R$)'],['dest','Destino interno'],['doc','Documento'],['obs','Observações']];
+function v25FarmOf(text){const t=' '+v25N(text)+' ';if(/ LAGO AZUL /.test(t)||/ LAGOAZUL /.test(t))return 'Lago Azul';if(/ (SAO|S) JOAO /.test(t)||/ SAOJOAO /.test(t))return 'São João';return '';}
+function v25ParseCsv(text){const first=text.split(/\r?\n/).slice(0,10).join('\n');const d=[';','\t',','].map(c=>[c,(first.match(new RegExp(c==='\t'?'\t':'\\'+c,'g'))||[]).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===d){row.push(cur);cur='';}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}else cur+=ch;}
+ if(cur!==''||row.length){row.push(cur);rows.push(row);}return rows.map(r=>r.map(c=>c.trim()));}
+async function v25ReadFile(file){if(/\.xlsx$/i.test(file.name))return v24ReadXlsx(file);if(/\.xls$/i.test(file.name))throw Error('Arquivo .xls antigo: abra no Excel e salve como .xlsx ou .csv.');
+ const buf=await file.arrayBuffer();let text=new TextDecoder('utf-8').decode(buf);if(text.includes('�'))text=new TextDecoder('windows-1252').decode(buf);return v25ParseCsv(text.replace(/^﻿/,''));}
+function v25ToNum(v){if(typeof v==='number')return v;let t=String(v??'').replace(/[R$\s]/g,'').replace(/kg$/i,'');if(!t)return NaN;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return Number(t);}
+function v25ToDate(v){if(typeof v==='number'&&v>20000&&v<80000)return new Date(Math.round((v-25569)*86400000)).toISOString().slice(0,10);const t=String(v??'').trim();let m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:'';}
+function v25GuessCols(header){const map={};const H=header.map(v25N);const pick=(key,re,not)=>{if(map[key]!==undefined)return;const i=H.findIndex((h,i)=>h&&re.test(h)&&!(not&&not.test(h))&&!Object.values(map).includes(i));if(i>=0)map[key]=i;};
+ pick('date',/^DATA|\bDATA\b|\bDT\b|EMISSAO|MOVIMENT/);
+ pick('farm',/GRANJA|UNIDADE|PROPRIEDADE|FAZENDA|NUCLEO|CLIENTE|DESTINAT|SITIO/);
+ pick('price',/UNIT|PRECO|R\$ ?\/ ?KG|VL ?UN|CUSTO ?KG/);
+ pick('value',/VALOR|TOTAL|VL\b|R\$/,/UNIT|PRECO|QTD|QUANT|PESO|KG/);
+ pick('qty',/QTD|QUANT|PESO|\bKG\b|QTDE|VOLUME/,/VALOR|R\$|UNIT|PRECO/);
+ pick('item',/INGRED|INSUMO|PRODUTO|MATERIA|DESCRI|\bITEM\b|RACAO|FORMULA|MERCADORIA/);
+ pick('dest',/GALPAO|LOTE|SILO|BAIA|SETOR|DESTINO|LOCAL/);
+ pick('doc',/\bNF\b|NOTA|DOCUMENTO|PEDIDO|ORDEM|ROMANEIO|NUMERO|\bN ?O\b|\bOP\b/);
+ pick('obs',/OBS|HISTORICO|COMPLEMENTO/);return map;}
+function v25FindHeader(rows){let best=0,score=-1;for(let i=0;i<Math.min(rows.length,40);i++){const m=v25GuessCols(rows[i]||[]);const sc=(m.date!==undefined?2:0)+(m.qty!==undefined?2:0)+(m.item!==undefined?2:0)+Object.keys(m).length;if(sc>score){score=sc;best=i;}}return best;}
+function v25BuildRows(){const I=v25Imp,c=I.cols,out=[];let ctxFarm='';const all=v25All();const keyOf=r=>[r.Data,r.Granja,v25N(v25Item(r)),Math.round(v25Num(r['Quantidade (kg)'])*100),v25N(r.Documento||'')].join('|');const have=new Set(all.filter(r=>r.Situação!=='Cancelado').map(keyOf));const seen=new Set();
+ for(let i=I.header+1;i<I.raw.length;i++){const row=I.raw[i]||[];const txt=row.filter(x=>x!==null&&x!==undefined&&x!=='').join(' ');if(!txt.trim())continue;
+  const qty=c.qty!==undefined?v25ToNum(row[c.qty]):NaN,date=c.date!==undefined?v25ToDate(row[c.date]):'',item=c.item!==undefined?String(row[c.item]??'').trim():'';
+  const rowFarm=v25FarmOf(c.farm!==undefined?row[c.farm]:'')||v25FarmOf(txt);
+  if(!(qty>0)||!date){if(rowFarm)ctxFarm=rowFarm;/* linha de título/seção (ex.: "Granja: LAGO AZUL") ou subtotal */continue;}
+  if(/^(TOTAL|SUBTOTAL)/.test(v25N(item))||/^(TOTAL|SUBTOTAL)/.test(v25N(row.find(x=>typeof x==='string'&&x.trim())||'')))continue;
+  const farm=rowFarm||ctxFarm;const price=c.price!==undefined?v25ToNum(row[c.price]):NaN,value=c.value!==undefined?v25ToNum(row[c.value]):NaN;
+  const rec={Data:date,Granja:farm,Ingrediente:item,'Quantidade (kg)':Math.round(qty*100)/100,'Destino interno':c.dest!==undefined?String(row[c.dest]??'').trim():'',Documento:c.doc!==undefined?String(row[c.doc]??'').trim():'',Observações:c.obs!==undefined?String(row[c.obs]??'').trim():''};
+  if(v25Cfg().money){const pr=Number.isFinite(price)&&price>0?price:(Number.isFinite(value)&&value>0?value/qty:0);rec['Valor unitário (R$/kg)']=Math.round(pr*10000)/10000;rec['Valor total (R$)']=Number.isFinite(value)&&value>0?Math.round(value*100)/100:Math.round(qty*pr*100)/100;}
+  const k=keyOf(rec);out.push({line:i+1,rec,farm,dup:farm&&(have.has(k)||seen.has(k)),skip:false});if(farm)seen.add(k);}
+ I.rows=out;}
+function v25PickImport(){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const raw=await v25ReadFile(f);if(!raw.length)throw Error('Arquivo vazio.');const header=v25FindHeader(raw);v25Imp={file:f.name,raw,header,cols:v25GuessCols(raw[header]||[])};v25BuildRows();v25ImportModal();}catch(e){notify('Não foi possível ler o arquivo: '+e.message,true);}};i.click();}
+function v25ImportModal(){const I=v25Imp,c=v25Cfg(),hdr=I.raw[I.header]||[];const ok=I.rows.filter(r=>r.farm&&!r.dup),dup=I.rows.filter(r=>r.dup),none=I.rows.filter(r=>!r.farm);const sum=f=>ok.filter(r=>r.farm===f).reduce((a,r)=>a+r.rec['Quantidade (kg)'],0);
+ const colSel=([k,label])=>`<label class="field"><span>${esc(label)}</span><select data-v25-col="${k}"><option value="">— não usar —</option>${hdr.map((h,i)=>`<option value="${i}" ${I.cols[k]===i?'selected':''}>${esc(v25Col(i))} · ${esc(String(h??'').slice(0,40)||'(sem título)')}</option>`).join('')}</select></label>`;
+ const cols=V25_COLS.filter(([k])=>c.money||(k!=='price'&&k!=='value'));
+ v25Modal('v25-import','Importar do S2 — '+page,`
+ <p><b>${esc(I.file)}</b> · cabeçalho na linha <input type="number" min="1" max="${I.raw.length}" value="${I.header+1}" data-v25-header style="width:70px"> · ${I.rows.length} linha(s) com data e quantidade.</p>
+ <details ${Object.keys(I.cols).length<4?'open':''}><summary>Colunas reconhecidas (confira e ajuste se precisar)</summary><div class="form-grid">${cols.map(colSel).join('')}</div><p class="muted">Sem coluna de granja, o sistema procura "Lago Azul" ou "São João" na linha inteira ou no título da seção logo acima.</p></details>
+ <div class="module-metrics v25-metrics"><div class="module-metric v25-la"><small>Lago Azul</small><strong>${ok.filter(r=>r.farm==='Lago Azul').length}</strong><span>${v25Kg(sum('Lago Azul'))} kg</span></div><div class="module-metric v25-sj"><small>São João</small><strong>${ok.filter(r=>r.farm==='São João').length}</strong><span>${v25Kg(sum('São João'))} kg</span></div><div class="module-metric"><small>Sem granja identificada</small><strong class="${none.length?'v24-neg':''}">${none.length}</strong><span>${dup.length} já importada(s) antes · ignoradas</span></div></div>
+ ${none.length?`<div class="v24-alert v24-amber">${none.length} linha(s) sem granja identificada. Escolha a granja de cada uma abaixo, ou marque todas: <button type="button" class="table-action" data-v25="impFarmAll" data-farm="Lago Azul">Todas → Lago Azul</button> <button type="button" class="table-action" data-v25="impFarmAll" data-farm="São João">Todas → São João</button>. As que ficarem sem granja não são importadas.</div>`:''}
+ <div class="table-scroll" style="max-height:320px"><table class="data-table"><thead><tr><th>Linha</th><th>Granja</th><th>Data</th><th>Ingrediente</th><th class="v25-num">Qtde (kg)</th>${c.money?'<th class="v25-num">Total (R$)</th>':''}<th>Documento</th><th>Situação</th></tr></thead><tbody>${I.rows.slice(0,400).map((r,ix)=>`<tr class="${r.dup?'v25-canceled':''}"><td>${r.line}</td><td>${r.dup?esc(r.farm):`<select data-v25-rowfarm="${ix}"><option value="">—</option>${V25_FARMS.map(f=>`<option ${r.farm===f?'selected':''}>${esc(f)}</option>`).join('')}</select>`}</td><td>${esc(v25BR(r.rec.Data))}</td><td>${esc(r.rec.Ingrediente)}</td><td class="v25-num">${v25Kg(r.rec['Quantidade (kg)'])}</td>${c.money?`<td class="v25-num">${v25Kg(r.rec['Valor total (R$)'])}</td>`:''}<td>${esc(r.rec.Documento)}</td><td>${r.dup?'Já importada':r.farm?'Pronta':'<b class="v24-neg">Sem granja</b>'}</td></tr>`).join('')}</tbody></table></div>${I.rows.length>400?`<p class="muted">Mostrando 400 de ${I.rows.length} linhas; todas serão importadas.</p>`:''}`,
+ `<span id="v25-imp-progress" class="muted"></span><button type="button" class="secondary-button" data-v25="close" data-target="v25-import">Cancelar</button><button type="button" class="primary-button" data-v25="impRun" ${ok.length?'':'disabled'}>Importar ${ok.length} lançamento(s)</button>`);
+ document.querySelector('#v25-import .editor-modal')?.classList.add('v231-wide');}
+async function v25RunImport(btn){const I=v25Imp,list=I.rows.filter(r=>r.farm&&!r.dup);if(!list.length)return;btn.disabled=true;const prog=document.getElementById('v25-imp-progress');const now=new Date().toISOString();let done=0,fail=0;const queue=[...list];
+ const worker=async()=>{while(queue.length){const r=queue.shift();const rec={...r.rec,Granja:r.farm,Situação:'Ativo',Responsável:sessionUser?.name||'',Origem:'Importado do S2',Arquivo:I.file,_id:crypto.randomUUID(),_created:now,_updated:now,'Lançado por':sessionUser?.username||''};try{await v25Put(rec);r.dup=true;done++;}catch(e){fail++;}if(prog)prog.textContent=`Enviando ${done+fail} de ${list.length}...`;}};
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ if(fail){btn.disabled=false;v25ImportModal();notify(`${done} importado(s) e ${fail} com falha. Clique em Importar de novo para reenviar só as que faltaram.`,true);}
+ else{v25Close('v25-import');v25Imp=null;render();notify(`${done} lançamento(s) importado(s) do S2.`);}}
+document.addEventListener('change',e=>{const t=e.target;if(!v25Imp||!t.closest?.('#v25-import'))return;
+ if(t.dataset.v25Col!==undefined){const k=t.dataset.v25Col;if(t.value==='')delete v25Imp.cols[k];else{for(const [kk,vv] of Object.entries(v25Imp.cols))if(vv===Number(t.value))delete v25Imp.cols[kk];v25Imp.cols[k]=Number(t.value);}v25BuildRows();v25ImportModal();}
+ else if(t.dataset.v25Header!==undefined){const h=Math.max(0,Math.min(v25Imp.raw.length-1,Number(t.value)-1));v25Imp.header=h;v25Imp.cols=v25GuessCols(v25Imp.raw[h]||[]);v25BuildRows();v25ImportModal();}
+ else if(t.dataset.v25Rowfarm!==undefined){const r=v25Imp.rows[Number(t.dataset.v25Rowfarm)];if(r){r.farm=t.value;}v25ImportModal();}});
