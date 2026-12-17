@@ -1,4 +1,3 @@
-
 {
   "name": "agrovelyx",
   "main": "src/index.js",
@@ -18,6 +17,13 @@
       "binding": "DB",
       "database_name": "agrovelyx-prod",
       "database_id": "70634a70-bda1-455f-9947-3a860925f7e0"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "agrovelyx-arquivos"
     }
   ]
 }
