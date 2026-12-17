@@ -159,3 +159,46 @@ button.v24-stat{text-align:left;cursor:pointer;font:inherit;color:inherit}button
 .v252-min{width:72px;text-align:right;padding:4px 6px;border:1px solid #c9d6cd;border-radius:6px;font:inherit}
 .v252-last{margin:-4px 0 12px}
 @media(max-width:900px){.v252-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* AGROVELYX 2.6 — Escalas 5x2 */
+.v26-weeknav{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:10px}.v26-weeknav .field{margin:0;min-width:160px}.v26-weeklabel{margin-left:auto;color:#0b412b;font-size:1.02rem;padding-bottom:9px}
+.v26-sec-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.v26-sec-head h3{margin:0}
+.v26-week th small,.v26-week td small{display:block;font-weight:400;color:#64756c;font-size:.74rem}
+.v26-week th.v26-sun{background:#f6ecd9}.v26-c{text-align:center;white-space:nowrap}
+.v26-work{display:inline-block;padding:3px 8px;border-radius:7px;background:#e3f4e8;color:#14532d;font-weight:600;font-size:.84rem}
+.v26-off{display:inline-block;padding:3px 8px;border-radius:7px;background:#fbefd3;color:#7a5512;font-weight:700;font-size:.8rem;text-transform:uppercase}
+.v26-aus{display:inline-block;padding:3px 8px;border-radius:7px;background:#e4ecfa;color:#1f4f86;font-weight:700;font-size:.8rem}
+.v26-none{color:#a3b2a9}.v26-adj{color:#a1621a!important;font-style:italic}
+.v26-zero{background:#fde2e2!important;color:#9b1c1c!important}.v26-warn{color:#9b1c1c;font-weight:700}
+.v26-wa{border-color:#25d366!important;color:#0f7a3b!important}.primary-button.v26-wa{background:#1fa855!important;color:#fff!important}
+.v26-chips{display:flex;flex-wrap:wrap;gap:6px}
+.v26-mode{border:1px solid #d6e3da;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.v26-mode legend{font-weight:700;padding:0 4px}
+.v26-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.v26-mini th,.v26-mini td{padding:5px 6px}
+.v26-scroll{max-height:55vh;overflow:auto}.v26-newweek td{border-top:2px solid #9cc5aa}
+.v26-cfg{display:flex;flex-direction:column;gap:12px}.v26-cfg textarea{font-family:inherit;min-height:70px}
+.v26-vars{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem;color:#496d58}
+.v26-preview{white-space:pre-wrap;background:#e9f7ee;border:1px solid #cfe6d7;border-radius:12px;padding:14px;font:14px/1.45 Arial,sans-serif;max-width:560px}
+@media(max-width:640px){.v26-weeklabel{margin-left:0;width:100%}.v26-two{grid-template-columns:1fr}}
+.v26-week{min-width:1120px}.v26-week.v26-mini{min-width:520px}.v26-week th:first-child,.v26-week td:first-child{min-width:200px;word-break:normal;overflow-wrap:normal;text-align:left}.v26-week td:last-child{white-space:nowrap}
+
+/* AgroVelix /RH */
+.rh-brand{display:flex;flex-direction:column;gap:2px;padding:14px 16px;color:#fff}.rh-brand span{font-size:1.45rem;font-weight:800;letter-spacing:.3px}.rh-brand b{color:#7fe08f}.rh-brand em{font-style:normal;color:#d4a754}.rh-brand small{color:#bcd3c4;font-size:.75rem}
+.rh-back{margin-top:14px;opacity:.85;text-decoration:none}.rh-open-link{display:block;padding:9px 14px;color:#d4a754;font-weight:700;text-decoration:none}
+.rh-cards .rh-card{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid #ddece1}.rh-card-bad{border-color:#f3b0b0!important;background:#fff5f5}.rh-card-warn{border-color:#f0d39a!important;background:#fffaf0}
+.rh-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.rh-bar{display:grid;grid-template-columns:140px 1fr 36px;gap:8px;align-items:center;margin:6px 0}.rh-bar div{background:#eef3ef;border-radius:6px;height:12px;overflow:hidden}.rh-bar i{display:block;height:100%;background:#2e8b57}
+.rh-next{margin:6px 0}.rh-warn-list{padding-left:18px;margin:6px 0}.rh-warn-list li{margin:4px 0}
+.rh-chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.78rem;background:#eef2f6;color:#334;margin:1px}
+.rh-h-nac{background:#fde2e2!important;color:#9b1c1c!important}.rh-h-est{background:#e4ecfa!important;color:#1f4f86!important}.rh-h-mun{background:#e3f4e8!important;color:#14532d!important}.rh-h-fac{background:#fbefd3!important;color:#7a5512!important}
+.v24-tabs button.rh-h-nac-btn.active{background:#9b1c1c;border-color:#9b1c1c}.v24-tabs button.rh-h-est-btn.active{background:#1f4f86;border-color:#1f4f86}.v24-tabs button.rh-h-mun-btn.active{background:#14532d;border-color:#14532d}.v24-tabs button.rh-h-fac-btn.active{background:#7a5512;border-color:#7a5512}
+.rh-off-chip{background:#333!important;color:#fff!important}.rh-legend{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.rh-year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.rh-month b{display:block;margin-bottom:4px;color:#0b412b}.rh-dow,.rh-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:.78rem}.rh-dow span{color:#7b8b81}
+.rh-cd{padding:4px 0;border-radius:6px}.rh-out{opacity:.25}.rh-today{outline:2px solid #2e8b57}.rh-off{box-shadow:inset 0 0 0 2px #333}
+.rh-hol-off{display:inline-block;padding:3px 8px;border-radius:7px;background:#333;color:#fff;font-weight:700;font-size:.78rem}.rh-holtag{display:block;color:#9b1c1c!important;font-size:.7rem!important}
+.rh-alerts ul{margin:6px 0;padding-left:18px}.rh-alerts-bad{border-left:4px solid #c0392b}.rh-alerts-ok{border-left:4px solid #2e8b57}.rh-al-alta{color:#9b1c1c}.rh-al-info{color:#7a5512}
+.rh-st{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.8rem;font-weight:700}.rh-st-ok{background:#e3f4e8;color:#14532d}.rh-st-warn{background:#fbefd3;color:#7a5512}.rh-st-bad{background:#fde2e2;color:#9b1c1c}.rh-st-muted{background:#eef2f6;color:#445}
+.rh-files a{display:block;font-size:.82rem;color:#1f4f86}.rh-sub{display:block;color:#64756c;font-size:.76rem}.rh-mat{font-size:1.25rem;color:#0b412b;padding:8px 0}
+.rh-timeline>div{display:grid;grid-template-columns:100px 1fr;gap:10px;padding:7px 0;border-bottom:1px solid #e6eee9}
+.rh-logo-box{height:70px;border:1px dashed #b9cbbf;border-radius:10px;display:grid;place-items:center;margin-bottom:6px;background:#fafcfb}.rh-logo-box img{max-height:62px;max-width:95%}
+.rh-terc{display:grid;grid-template-columns:2fr 1.2fr 1.4fr 1.2fr auto;gap:6px;margin:6px 0}.rh-terc input{padding:8px;border:1px solid #cbdad0;border-radius:7px;min-width:0}
+.rh-tr-staff{max-height:220px;overflow:auto}.rh-actions{display:flex;flex-wrap:wrap;gap:4px;min-width:230px}
+@media(max-width:900px){.rh-two{grid-template-columns:1fr}.rh-year{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-terc{grid-template-columns:1fr 1fr}}
