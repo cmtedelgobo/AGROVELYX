@@ -21,4 +21,4 @@
 Clique em "Mês anterior (fechamento)", deixe "Todas as granjas" e baixe o arquivo.
 
 ## Pendente
-O leitor do S2 foi feito de forma genérica e ainda não foi testado com um arquivo real. Assim que chegar um arquivo exportado do S2, ele será ajustado ao formato exato.
+Resolvido na 2.5.1: o leitor foi ajustado aos relatórios reais do S2 (ver ATUALIZACAO_251.md).

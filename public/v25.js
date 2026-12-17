@@ -281,8 +281,60 @@ function v25FarmOf(text){const t=' '+v25N(text)+' ';if(/ LAGO AZUL /.test(t)||/ 
 function v25ParseCsv(text){const first=text.split(/\r?\n/).slice(0,10).join('\n');const d=[';','\t',','].map(c=>[c,(first.match(new RegExp(c==='\t'?'\t':'\\'+c,'g'))||[]).length]).sort((a,b)=>b[1]-a[1])[0][0];
  const rows=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===d){row.push(cur);cur='';}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur='';}else cur+=ch;}
  if(cur!==''||row.length){row.push(cur);rows.push(row);}return rows.map(r=>r.map(c=>c.trim()));}
-async function v25ReadFile(file){if(/\.xlsx$/i.test(file.name))return v24ReadXlsx(file);if(/\.xls$/i.test(file.name))throw Error('Arquivo .xls antigo: abra no Excel e salve como .xlsx ou .csv.');
+async function v25ReadFile(file){if(/\.xlsx$/i.test(file.name))return v24ReadXlsx(file);if(/\.xls$/i.test(file.name))return v25ReadBiff(await file.arrayBuffer());
  const buf=await file.arrayBuffer();let text=new TextDecoder('utf-8').decode(buf);if(text.includes('�'))text=new TextDecoder('windows-1252').decode(buf);return v25ParseCsv(text.replace(/^﻿/,''));}
+/* ====== S2 Multiplicadora: leitor de .xls (BIFF2-5) e interpretação dos relatórios ====== */
+/* O S2 exporta .xls no formato antigo do Excel (BIFF4), sem contêiner OLE. Lê só as células. */
+function v25ReadBiff(buf){const u8=new Uint8Array(buf),dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+ if(u8[0]===0xD0&&u8[1]===0xCF)throw Error('este .xls está no formato do Excel 97-2003; abra no Excel e salve como .xlsx ou .csv.');
+ const bof=dv.getUint16(0,true);if(![0x0009,0x0209,0x0409,0x0809].includes(bof))throw Error('arquivo .xls não reconhecido.');
+ let cp='windows-1252';const rows=[];const put=(r,c,v)=>{(rows[r]??=[])[c]=v;};
+ const rk=x=>{let n;if(x&2)n=x>>2;else{const b=new DataView(new ArrayBuffer(8));b.setUint32(4,x&0xFFFFFFFC,true);n=b.getFloat64(0,true);}return x&1?n/100:n;};
+ const dec=(s,e)=>{try{return new TextDecoder(cp).decode(u8.subarray(s,e));}catch{return new TextDecoder('windows-1252').decode(u8.subarray(s,e));}};
+ let p=0;while(p+4<=u8.length){const t=dv.getUint16(p,true),l=dv.getUint16(p+2,true),d=p+4;if(d+l>u8.length)break;
+  switch(t){
+   case 0x0042:{const c=dv.getUint16(d,true);if(c===1200||c===0x8000)break;cp=c===367?'ascii':c===10000?'macintosh':'windows-'+(c===0x8001?1252:c);break;}
+   case 0x0204:{const r=dv.getUint16(d,true),c=dv.getUint16(d+2,true),n=dv.getUint16(d+6,true);put(r,c,dec(d+8,d+8+n));break;}           /* LABEL */
+   case 0x0004:{const r=dv.getUint16(d,true),c=dv.getUint16(d+2,true),n=u8[d+7];put(r,c,dec(d+8,d+8+n));break;}                          /* LABEL (BIFF2) */
+   case 0x0203:put(dv.getUint16(d,true),dv.getUint16(d+2,true),dv.getFloat64(d+6,true));break;                                         /* NUMBER */
+   case 0x0003:put(dv.getUint16(d,true),dv.getUint16(d+2,true),dv.getFloat64(d+7,true));break;                                         /* NUMBER (BIFF2) */
+   case 0x0002:put(dv.getUint16(d,true),dv.getUint16(d+2,true),dv.getUint16(d+7,true));break;                                         /* INTEGER (BIFF2) */
+   case 0x027E:put(dv.getUint16(d,true),dv.getUint16(d+2,true),rk(dv.getUint32(d+6,true)));break;                                     /* RK */
+   case 0x00BD:{const r=dv.getUint16(d,true),c0=dv.getUint16(d+2,true),n=(l-6)/6;for(let i=0;i<n;i++)put(r,c0+i,rk(dv.getUint32(d+4+i*6+2,true)));break;} /* MULRK */
+   case 0x0006:case 0x0206:case 0x0406:{const r=dv.getUint16(d,true),c=dv.getUint16(d+2,true);if(dv.getUint16(d+12,true)!==0xFFFF)put(r,c,dv.getFloat64(d+6,true));break;} /* FORMULA (valor calculado) */
+   case 0x000A:p=u8.length;continue;                                                                                                     /* EOF */
+  }p=d+l;}
+ return Array.from(rows,r=>Array.from(r||[],v=>v===undefined?'':typeof v==='string'?v.trim():v));}
+
+/* Reconhece os relatórios "Venda de Ingrediente" e "Utilização de Ingrediente" do S2 */
+function v25S2Kind(raw){const top=raw.slice(0,4).map(r=>(r||[]).join(' ')).join(' ');const t=v25N(top);if(!/S2 MULTIPLICADORA/.test(t)&&!/INGREDIENTE/.test(t))return '';
+ if(/^VENDA DE INGREDIENTE/.test(v25N((raw[0]||[])[0])))return 'Venda de ingredientes';if(/^UTILIZACAO DE INGREDIENTE/.test(v25N((raw[0]||[])[0])))return 'Utilização de ingredientes';return '';}
+/* Granja pela sigla no fim do nome da ração/observação: "... LG" = Lago Azul, "... SJ" = São João */
+function v25S2Farm(...texts){for(const x of texts){const f=v25FarmOf(x);if(f)return f;}for(const x of texts){const t=' '+v25N(x);if(/ LG$/.test(t))return 'Lago Azul';if(/ SJ$/.test(t))return 'São João';}return '';}
+function v25S2Parse(raw,kind){const out=[];const cell=(r,i)=>i>=0&&r?r[i]:'';const txt=v=>typeof v==='string'?v:'';
+ const per=raw.slice(0,6).flat().map(String).join(' ').match(/(\d{2}\/\d{2}\/\d{4})\s*AT[ÉE]\s*(\d{2}\/\d{2}\/\d{4})/i);
+ const period=per?{from:v25ToDate(per[1]),to:v25ToDate(per[2]),label:`${per[1]} a ${per[2]}`}:null;
+ let H=null,ing='',grp='';
+ for(let i=0;i<raw.length;i++){const r=raw[i]||[];const a=v25N(cell(r,0));if(!r.some(v=>v!==''))continue;
+  /* cabeçalho (repete em cada página) */
+  const N=r.map(v25N);if(N.some(x=>x==='QUANTIDADE')&&(N[0]==='DATA'||/^PRODUCAO/.test(N[0]))){const f=(re,from=0)=>N.findIndex((x,ix)=>ix>=from&&re.test(x));
+   H=kind==='Venda de ingredientes'?{date:f(/^DATA$/),buyer:f(/^COMPRADOR/),nf:f(/^NUM\b.*NOTA|NOTA/),qty:f(/^QUANTIDADE$/),cost:f(/^CUSTO TOTAL/),price:f(/^VALOR UNIT/),value:f(/^VALOR TOTAL/),obs:f(/^OBSERVAC/)}
+    :{feed:f(/RACAO|MISTURA/,1),qty:f(/^QUANTIDADE$/),cost:f(/^TOTAL$/)};continue;}
+  if(a==='INGREDIENTE'){ing=String(r.slice(1).find(v=>typeof v==='string'&&v&&!/^GRUPO/i.test(v))||'').trim();const g=r.findIndex(v=>/^GRUPO/i.test(String(v)));grp=g>=0?String(r.slice(g+1).find(v=>v!=='')||''):'';continue;}
+  if(!H||!ing||/^TOTAL/.test(a)||/^PAGINA/.test(v25N(r.filter(v=>v!=='').join(' '))))continue;
+  const qty=v25ToNum(cell(r,H.qty));if(!(qty>0))continue;
+  if(kind==='Venda de ingredientes'){const date=v25ToDate(cell(r,H.date));if(!date)continue;
+   const obs=txt(cell(r,H.obs)).trim(),buyer=txt(cell(r,H.buyer)).trim(),value=v25ToNum(cell(r,H.value)),price=v25ToNum(cell(r,H.price)),cost=v25ToNum(cell(r,H.cost));
+   const nf=String(cell(r,H.nf)??'').trim()||(obs.match(/\bN\.?\s?F\.?\s*(?:N[º°O.]?\s*)?(\d+)/i)||[])[0]||'';
+   const dest=/\s*-\s*(LG|SJ)\s*$/i.test(obs)?obs.replace(/\s*-\s*(LG|SJ)\s*$/i,'').trim():'';
+   const v=Number.isFinite(value)&&value>0?value:(Number.isFinite(price)?price*qty:0);
+   out.push({line:i+1,farm:v25S2Farm(buyer,obs),rec:{Data:date,Ingrediente:ing,'Quantidade (kg)':Math.round(qty*100)/100,'Valor unitário (R$/kg)':Math.round(v/qty*10000)/10000,'Valor total (R$)':Math.round(v*100)/100,
+    'Destino interno':dest,Documento:nf,Observações:obs,Comprador:buyer,'Grupo S2':grp,...(Number.isFinite(cost)?{'Custo total S2 (R$)':Math.round(cost*100)/100}:{})}});}
+  else{const feed=txt(cell(r,H.feed)).trim();if(!feed||!period)continue;const cost=v25ToNum(cell(r,H.cost));
+   out.push({line:i+1,farm:v25S2Farm(feed),rec:{Data:period.to,Ingrediente:ing,'Quantidade (kg)':Math.round(qty*10000)/10000,'Destino interno':feed,Documento:'S2 '+period.label,Observações:'',
+    'Período S2':period.label,...(Number.isFinite(cost)?{'Custo S2 (R$)':Math.round(cost*100)/100}:{})}});}}
+ return {rows:out,period};}
+
 function v25ToNum(v){if(typeof v==='number')return v;let t=String(v??'').replace(/[R$\s]/g,'').replace(/kg$/i,'');if(!t)return NaN;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return Number(t);}
 function v25ToDate(v){if(typeof v==='number'&&v>20000&&v<80000)return new Date(Math.round((v-25569)*86400000)).toISOString().slice(0,10);const t=String(v??'').trim();let m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:'';}
 function v25GuessCols(header){const map={};const H=header.map(v25N);const pick=(key,re,not)=>{if(map[key]!==undefined)return;const i=H.findIndex((h,i)=>h&&re.test(h)&&!(not&&not.test(h))&&!Object.values(map).includes(i));if(i>=0)map[key]=i;};
@@ -296,7 +348,8 @@ function v25GuessCols(header){const map={};const H=header.map(v25N);const pick=(
  pick('doc',/\bNF\b|NOTA|DOCUMENTO|PEDIDO|ORDEM|ROMANEIO|NUMERO|\bN ?O\b|\bOP\b/);
  pick('obs',/OBS|HISTORICO|COMPLEMENTO/);return map;}
 function v25FindHeader(rows){let best=0,score=-1;for(let i=0;i<Math.min(rows.length,40);i++){const m=v25GuessCols(rows[i]||[]);const sc=(m.date!==undefined?2:0)+(m.qty!==undefined?2:0)+(m.item!==undefined?2:0)+Object.keys(m).length;if(sc>score){score=sc;best=i;}}return best;}
-function v25BuildRows(){const I=v25Imp,c=I.cols,out=[];let ctxFarm='';const all=v25All();const keyOf=r=>[r.Data,r.Granja,v25N(v25Item(r)),Math.round(v25Num(r['Quantidade (kg)'])*100),v25N(r.Documento||'')].join('|');const have=new Set(all.filter(r=>r.Situação!=='Cancelado').map(keyOf));const seen=new Set();
+function v25BuildRows(){const I=v25Imp,c=I.cols,out=[];let ctxFarm='';const all=v25All();const keyOf=r=>[r.Data,r.Granja,v25N(v25Item(r)),Math.round(v25Num(r['Quantidade (kg)'])*100),v25N(r.Documento||''),v25N(r['Destino interno']||'')].join('|');const have=new Set(all.filter(r=>r.Situação!=='Cancelado').map(keyOf));const seen=new Set();
+ if(I.s2){for(const x of v25S2Parse(I.raw,I.s2).rows){if(!x.farm){const f=V25_FARMS.find(f=>have.has(keyOf({...x.rec,Granja:f})));if(f)x.farm=f;}const k=keyOf({...x.rec,Granja:x.farm});out.push({...x,dup:!!x.farm&&(have.has(k)||seen.has(k)),skip:false});if(x.farm)seen.add(k);}I.rows=out;return;}
  for(let i=I.header+1;i<I.raw.length;i++){const row=I.raw[i]||[];const txt=row.filter(x=>x!==null&&x!==undefined&&x!=='').join(' ');if(!txt.trim())continue;
   const qty=c.qty!==undefined?v25ToNum(row[c.qty]):NaN,date=c.date!==undefined?v25ToDate(row[c.date]):'',item=c.item!==undefined?String(row[c.item]??'').trim():'';
   const rowFarm=v25FarmOf(c.farm!==undefined?row[c.farm]:'')||v25FarmOf(txt);
@@ -307,23 +360,25 @@ function v25BuildRows(){const I=v25Imp,c=I.cols,out=[];let ctxFarm='';const all=
   if(v25Cfg().money){const pr=Number.isFinite(price)&&price>0?price:(Number.isFinite(value)&&value>0?value/qty:0);rec['Valor unitário (R$/kg)']=Math.round(pr*10000)/10000;rec['Valor total (R$)']=Number.isFinite(value)&&value>0?Math.round(value*100)/100:Math.round(qty*pr*100)/100;}
   const k=keyOf(rec);out.push({line:i+1,rec,farm,dup:farm&&(have.has(k)||seen.has(k)),skip:false});if(farm)seen.add(k);}
  I.rows=out;}
-function v25PickImport(){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const raw=await v25ReadFile(f);if(!raw.length)throw Error('Arquivo vazio.');const header=v25FindHeader(raw);v25Imp={file:f.name,raw,header,cols:v25GuessCols(raw[header]||[])};v25BuildRows();v25ImportModal();}catch(e){notify('Não foi possível ler o arquivo: '+e.message,true);}};i.click();}
+function v25PickImport(){const i=document.createElement('input');i.type='file';i.accept='.xls,.xlsx,.csv,.txt,application/vnd.ms-excel,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const raw=await v25ReadFile(f);if(!raw.length)throw Error('Arquivo vazio.');const kind=v25S2Kind(raw);if(kind&&kind!==page)throw Error(`este é o relatório de ${kind} do S2. Abra ${V25_GROUP} › ${kind} e importe lá.`);
+ if(kind){const P=v25S2Parse(raw,kind);if(!P.rows.length)throw Error('relatório do S2 sem lançamentos.');v25Imp={file:f.name,raw,s2:kind,period:P.period,header:0,cols:{}};}
+ else{const header=v25FindHeader(raw);v25Imp={file:f.name,raw,header,cols:v25GuessCols(raw[header]||[])};}v25BuildRows();v25ImportModal();}catch(e){notify('Não foi possível ler o arquivo: '+e.message,true);}};i.click();}
 function v25ImportModal(){const I=v25Imp,c=v25Cfg(),hdr=I.raw[I.header]||[];const ok=I.rows.filter(r=>r.farm&&!r.dup),dup=I.rows.filter(r=>r.dup),none=I.rows.filter(r=>!r.farm);const sum=f=>ok.filter(r=>r.farm===f).reduce((a,r)=>a+r.rec['Quantidade (kg)'],0);
  const colSel=([k,label])=>`<label class="field"><span>${esc(label)}</span><select data-v25-col="${k}"><option value="">— não usar —</option>${hdr.map((h,i)=>`<option value="${i}" ${I.cols[k]===i?'selected':''}>${esc(v25Col(i))} · ${esc(String(h??'').slice(0,40)||'(sem título)')}</option>`).join('')}</select></label>`;
  const cols=V25_COLS.filter(([k])=>c.money||(k!=='price'&&k!=='value'));
  v25Modal('v25-import','Importar do S2 — '+page,`
- <p><b>${esc(I.file)}</b> · cabeçalho na linha <input type="number" min="1" max="${I.raw.length}" value="${I.header+1}" data-v25-header style="width:70px"> · ${I.rows.length} linha(s) com data e quantidade.</p>
- <details ${Object.keys(I.cols).length<4?'open':''}><summary>Colunas reconhecidas (confira e ajuste se precisar)</summary><div class="form-grid">${cols.map(colSel).join('')}</div><p class="muted">Sem coluna de granja, o sistema procura "Lago Azul" ou "São João" na linha inteira ou no título da seção logo acima.</p></details>
+ ${I.s2?`<p><b>${esc(I.file)}</b> · relatório <b>${esc(I.s2)}</b> do S2 Multiplicadora${I.period?` · período ${esc(I.period.label)}`:''} · ${I.rows.length} linha(s).</p><p class="muted">${I.s2==='Utilização de ingredientes'?`A granja vem da sigla no fim do nome da ração (LG = Lago Azul, SJ = São João). O S2 não traz data por linha: todas entram com a data final do período (${esc(v25BR(I.period?.to))}), para cair no mês certo do fechamento. A ração vai em "Destino interno" e o custo do S2 fica guardado no lançamento.`:'A granja vem do comprador ou da sigla no fim da observação ("CRECHE - LG" = Lago Azul, "- SJ" = São João). Vendas sem essa indicação (ex.: resíduo de fábrica) ficam "Sem granja" para você escolher.'}</p>`:`<p><b>${esc(I.file)}</b> · cabeçalho na linha <input type="number" min="1" max="${I.raw.length}" value="${I.header+1}" data-v25-header style="width:70px"> · ${I.rows.length} linha(s) com data e quantidade.</p>
+ <details ${Object.keys(I.cols).length<4?'open':''}><summary>Colunas reconhecidas (confira e ajuste se precisar)</summary><div class="form-grid">${cols.map(colSel).join('')}</div><p class="muted">Sem coluna de granja, o sistema procura "Lago Azul" ou "São João" na linha inteira ou no título da seção logo acima.</p></details>`}
  <div class="module-metrics v25-metrics"><div class="module-metric v25-la"><small>Lago Azul</small><strong>${ok.filter(r=>r.farm==='Lago Azul').length}</strong><span>${v25Kg(sum('Lago Azul'))} kg</span></div><div class="module-metric v25-sj"><small>São João</small><strong>${ok.filter(r=>r.farm==='São João').length}</strong><span>${v25Kg(sum('São João'))} kg</span></div><div class="module-metric"><small>Sem granja identificada</small><strong class="${none.length?'v24-neg':''}">${none.length}</strong><span>${dup.length} já importada(s) antes · ignoradas</span></div></div>
  ${none.length?`<div class="v24-alert v24-amber">${none.length} linha(s) sem granja identificada. Escolha a granja de cada uma abaixo, ou marque todas: <button type="button" class="table-action" data-v25="impFarmAll" data-farm="Lago Azul">Todas → Lago Azul</button> <button type="button" class="table-action" data-v25="impFarmAll" data-farm="São João">Todas → São João</button>. As que ficarem sem granja não são importadas.</div>`:''}
- <div class="table-scroll" style="max-height:320px"><table class="data-table"><thead><tr><th>Linha</th><th>Granja</th><th>Data</th><th>Ingrediente</th><th class="v25-num">Qtde (kg)</th>${c.money?'<th class="v25-num">Total (R$)</th>':''}<th>Documento</th><th>Situação</th></tr></thead><tbody>${I.rows.slice(0,400).map((r,ix)=>`<tr class="${r.dup?'v25-canceled':''}"><td>${r.line}</td><td>${r.dup?esc(r.farm):`<select data-v25-rowfarm="${ix}"><option value="">—</option>${V25_FARMS.map(f=>`<option ${r.farm===f?'selected':''}>${esc(f)}</option>`).join('')}</select>`}</td><td>${esc(v25BR(r.rec.Data))}</td><td>${esc(r.rec.Ingrediente)}</td><td class="v25-num">${v25Kg(r.rec['Quantidade (kg)'])}</td>${c.money?`<td class="v25-num">${v25Kg(r.rec['Valor total (R$)'])}</td>`:''}<td>${esc(r.rec.Documento)}</td><td>${r.dup?'Já importada':r.farm?'Pronta':'<b class="v24-neg">Sem granja</b>'}</td></tr>`).join('')}</tbody></table></div>${I.rows.length>400?`<p class="muted">Mostrando 400 de ${I.rows.length} linhas; todas serão importadas.</p>`:''}`,
+ <div class="table-scroll" style="max-height:320px"><table class="data-table"><thead><tr><th>Linha</th><th>Granja</th><th>Data</th><th>Ingrediente</th><th class="v25-num">Qtde (kg)</th>${c.money?'<th class="v25-num">Total (R$)</th>':''}<th>Documento</th><th>Situação</th></tr></thead><tbody>${I.rows.slice(0,400).map((r,ix)=>`<tr class="${r.dup?'v25-canceled':''}"><td>${r.line}</td><td>${r.dup?esc(r.farm):`<select data-v25-rowfarm="${ix}"><option value="">—</option>${V25_FARMS.map(f=>`<option ${r.farm===f?'selected':''}>${esc(f)}</option>`).join('')}</select>`}</td><td>${esc(v25BR(r.rec.Data))}</td><td>${esc(r.rec.Ingrediente)}${I.s2&&r.rec['Destino interno']?`<br><small class="muted">${esc(r.rec['Destino interno'])}</small>`:''}</td><td class="v25-num">${v25Kg(r.rec['Quantidade (kg)'])}</td>${c.money?`<td class="v25-num">${v25Kg(r.rec['Valor total (R$)'])}</td>`:''}<td>${esc(r.rec.Documento)}</td><td>${r.dup?'Já importada':r.farm?'Pronta':'<b class="v24-neg">Sem granja</b>'}</td></tr>`).join('')}</tbody></table></div>${I.rows.length>400?`<p class="muted">Mostrando 400 de ${I.rows.length} linhas; todas serão importadas.</p>`:''}`,
  `<span id="v25-imp-progress" class="muted"></span><button type="button" class="secondary-button" data-v25="close" data-target="v25-import">Cancelar</button><button type="button" class="primary-button" data-v25="impRun" ${ok.length?'':'disabled'}>Importar ${ok.length} lançamento(s)</button>`);
  document.querySelector('#v25-import .editor-modal')?.classList.add('v231-wide');}
 async function v25RunImport(btn){const I=v25Imp,list=I.rows.filter(r=>r.farm&&!r.dup);if(!list.length)return;btn.disabled=true;const prog=document.getElementById('v25-imp-progress');const now=new Date().toISOString();let done=0,fail=0;const queue=[...list];
- const worker=async()=>{while(queue.length){const r=queue.shift();const rec={...r.rec,Granja:r.farm,Situação:'Ativo',Responsável:sessionUser?.name||'',Origem:'Importado do S2',Arquivo:I.file,_id:crypto.randomUUID(),_created:now,_updated:now,'Lançado por':sessionUser?.username||''};try{await v25Put(rec);r.dup=true;done++;}catch(e){fail++;}if(prog)prog.textContent=`Enviando ${done+fail} de ${list.length}...`;}};
+ const worker=async()=>{while(queue.length){const r=queue.shift();const rec={...r.rec,Granja:r.farm,Situação:'Ativo',Responsável:sessionUser?.name||'',Origem:I.s2?'Importado do S2 ('+I.s2+')':'Importado do S2',Arquivo:I.file,_id:crypto.randomUUID(),_created:now,_updated:now,'Lançado por':sessionUser?.username||''};try{await v25Put(rec);r.dup=true;done++;}catch(e){fail++;}if(prog)prog.textContent=`Enviando ${done+fail} de ${list.length}...`;}};
  await Promise.all([worker(),worker(),worker(),worker()]);
  if(fail){btn.disabled=false;v25ImportModal();notify(`${done} importado(s) e ${fail} com falha. Clique em Importar de novo para reenviar só as que faltaram.`,true);}
- else{v25Close('v25-import');v25Imp=null;render();notify(`${done} lançamento(s) importado(s) do S2.`);}}
+ else{const per=I.period;v25Close('v25-import');v25Imp=null;if(per?.from){const ym=per.from.slice(0,7);const mr=v25MonthRange(ym);Object.assign(v25S(),mr.from===per.from&&mr.to===per.to?{month:ym,...mr}:{month:'',from:per.from,to:per.to});}render();notify(`${done} lançamento(s) importado(s) do S2${per?' ('+per.label+')':''}.`);}}
 document.addEventListener('change',e=>{const t=e.target;if(!v25Imp||!t.closest?.('#v25-import'))return;
  if(t.dataset.v25Col!==undefined){const k=t.dataset.v25Col;if(t.value==='')delete v25Imp.cols[k];else{for(const [kk,vv] of Object.entries(v25Imp.cols))if(vv===Number(t.value))delete v25Imp.cols[kk];v25Imp.cols[k]=Number(t.value);}v25BuildRows();v25ImportModal();}
  else if(t.dataset.v25Header!==undefined){const h=Math.max(0,Math.min(v25Imp.raw.length-1,Number(t.value)-1));v25Imp.header=h;v25Imp.cols=v25GuessCols(v25Imp.raw[h]||[]);v25BuildRows();v25ImportModal();}
