@@ -1,10 +1,11 @@
-/* AGROVELYX 2.5 — Tarefas Lago Azul
+/* AGROVELYX 2.5 — Fábrica de Ração › Movimentações da Fábrica
    Venda e utilização de ingredientes separadas entre Granja Lago Azul e Granja São João:
    lançamento, filtro por granja / período / mês de fechamento e download em Excel (.xlsx) e PDF.
    Os lançamentos ficam em erp_records (tipos "Venda de ingredientes" e "Utilização de ingredientes"): não exige migração no D1. */
 'use strict';
 
-const V25_GROUP='Tarefas Lago Azul';
+const V25_GROUP='Fábrica de Ração';
+const V25_SUBGROUP='Movimentações da Fábrica';
 const V25_FARMS=['Lago Azul','São João'];
 /* Cada subitem grava no seu próprio tipo de registro. "Utilização de ração" é o nome usado na primeira versão (2.5.0):
    esses lançamentos continuam aparecendo em "Utilização de ingredientes". */
@@ -20,12 +21,23 @@ const v25Cfg=()=>V25_CFG[page]||V25_CFG['Utilização de ingredientes'];
 
 /* ============================== Menu =============================== */
 (function v25Menu(){
- ICON.tasks='<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>';
- const old=MENU.findIndex(g=>g[0]===V25_GROUP);if(old>=0)MENU.splice(old,1);
- /* Entre "Cadastros" e "Administração" */
- let at=MENU.findIndex(g=>g[0]==='Administração');if(at<0)at=MENU.length;
- MENU.splice(at,0,[V25_GROUP,'tasks',[...V25_PAGES]]);
+ /* Remove o grupo antigo "Tarefas Lago Azul" (versão 2.5.0/2.5.1) */
+ const old=MENU.findIndex(g=>g[0]==='Tarefas Lago Azul');if(old>=0)MENU.splice(old,1);
+ /* As telas ficam no grupo "Fábrica de Ração", agrupadas no submenu "Movimentações da Fábrica" */
+ const fab=MENU.find(g=>g[0]===V25_GROUP);if(fab){fab[2]=fab[2].filter(p=>!V25_PAGES.includes(p));fab[2].push(...V25_PAGES);}
 })();
+/* Submenu expansível dentro do grupo (o drawNav do app.js só conhece um nível) */
+let v25SubOpen=null;
+const v25DrawNavBase=drawNav;
+drawNav=function(){v25DrawNavBase();
+ const sub=[...nav.querySelectorAll('.nav-sub')].find(d=>d.previousElementSibling?.dataset.expand===V25_GROUP);if(!sub)return;
+ const btns=[...sub.querySelectorAll('button[data-p]')].filter(b=>V25_PAGES.includes(b.dataset.p));if(!btns.length)return;
+ const open=v25SubOpen??(group===V25_GROUP&&V25_PAGES.includes(page));
+ const wrap=document.createElement('div');wrap.className='v25-subgroup'+(open?' open':'');
+ wrap.innerHTML=`<button type="button" class="v25-subgroup-toggle" data-v25sub="1" aria-expanded="${open}"><span>${esc(V25_SUBGROUP)}</span>${icon('chevron',13)}</button><div class="v25-subgroup-items"></div>`;
+ btns[0].before(wrap);const box=wrap.querySelector('.v25-subgroup-items');for(const b of btns)box.append(b);};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v25sub]');if(!t)return;e.stopPropagation();
+ const w=t.closest('.v25-subgroup');v25SubOpen=!w.classList.contains('open');w.classList.toggle('open',v25SubOpen);t.setAttribute('aria-expanded',v25SubOpen);},true);
 
 /* ============================ Utilidades =========================== */
 const v25Iso=d=>d.toLocaleDateString('sv-SE');
@@ -72,7 +84,7 @@ function v25Page(){const c=v25Cfg(),s=v25S(),list=v25Filtered(),t=v25Totals(list
  const pct=x=>t.total>0?Math.round(x/t.total*1000)/10:0,pctBR=x=>pct(x).toLocaleString('pt-BR')+'%';
  const monthOpts=(()=>{const out=[];const d=new Date();d.setDate(1);for(let i=0;i<18;i++){const ym=v25Iso(d).slice(0,7);out.push(ym);d.setMonth(d.getMonth()-1);}if(s.month&&!out.includes(s.month))out.unshift(s.month);return out;})();
  const feedRows=[...t.byFeed.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
- content.innerHTML=shellHero(page,c.sub,V25_GROUP)+
+ content.innerHTML=shellHero(page,c.sub,V25_GROUP+' / '+V25_SUBGROUP)+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-v25="new">+ Lançar ${c.verb}</button><button type="button" class="secondary-button" data-v25="import">Importar do S2 (Excel/CSV)</button><button type="button" class="secondary-button" data-v25="xlsx">Baixar Excel</button><button type="button" class="secondary-button" data-v25="pdf">Baixar PDF</button><button type="button" class="secondary-button" data-v25="csv">Baixar CSV</button></div>
  <section class="panel v25-filters">
   <div class="v24-tabs">${['Todas',...V25_FARMS].map(f=>`<button type="button" class="${s.farm===f?'active':''}" data-v25="farm" data-farm="${esc(f)}">${f==='Todas'?'Todas as granjas':'Granja '+esc(f)}</button>`).join('')}</div>
@@ -163,6 +175,7 @@ function v25Sheet(rows,widths,opts={}){const xml=[];rows.forEach((row,ri)=>{if(!
   if(typeof o.v==='number')return `<c r="${ref}"${st}><v>${o.v}</v></c>`;return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${v25X(o.v)}</t></is></c>`;}).join('');
   xml.push(`<row r="${ri+1}">${cells}</row>`);});
  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${opts.freeze?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opts.freeze}" topLeftCell="A${opts.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:''}<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml.join('')}</sheetData>${opts.filter?`<autoFilter ref="${opts.filter}"/>`:''}${opts.merges?.length?`<mergeCells count="${opts.merges.length}">${opts.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;}
+const V25_XLSX_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0.00##"/></numFmts><fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B412B"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF55665C"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF163D2B"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBFA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBF0D9"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFC9D6CD"/></left><right style="thin"><color rgb="FFC9D6CD"/></right><top style="thin"><color rgb="FFC9D6CD"/></top><bottom style="thin"><color rgb="FFC9D6CD"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf xfId="0" borderId="0" fillId="0" fontId="0" numFmtId="0"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="1" applyFont="1"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="2" applyFont="1"/><xf xfId="0" numFmtId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fillId="0" fontId="0" numFmtId="0" borderId="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left"/></xf><xf xfId="0" numFmtId="0" fontId="4" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" numFmtId="164" fontId="4" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="5" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="166" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 function v25XlsxBlob(rep){
  const head=[[{v:rep.farmName,s:1}],[{v:rep.title+' — '+rep.scope,s:2}],[{v:'Período: '+rep.period,s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · AGROVELYX`,s:2}],null];
  // Aba 1 — Lançamentos
@@ -180,7 +193,7 @@ function v25XlsxBlob(rep){
  r2.push([{v:'Total',s:7},...V25_FARMS.flatMap(f=>[{v:R2(rep.t.byFarm[f].kg),s:8},...(M$?[{v:R2(rep.t.byFarm[f].value),s:8}]:[])]),{v:R2(rep.t.total),s:8},...(M$?[{v:R2(rep.t.value),s:8}]:[])]);
  r2.push(null,[{v:'Lançamentos',s:7},...V25_FARMS.flatMap(f=>[{v:rep.t.byFarm[f].count,s:4},...(M$?[{v:'',s:4}]:[])]),{v:rep.t.count,s:4},...(M$?[{v:'',s:4}]:[])]);
  const s2=v25Sheet(r2,[34,...Array(M$?6:3).fill(17)]);
- const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="#,##0.00##"/></numFmts><fonts count="5"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF0B412B"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF55665C"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF163D2B"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0E9"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBFA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBF0D9"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFC9D6CD"/></left><right style="thin"><color rgb="FFC9D6CD"/></right><top style="thin"><color rgb="FFC9D6CD"/></top><bottom style="thin"><color rgb="FFC9D6CD"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf xfId="0" borderId="0" fillId="0" fontId="0" numFmtId="0"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="1" applyFont="1"/><xf xfId="0" borderId="0" fillId="0" numFmtId="0" fontId="2" applyFont="1"/><xf xfId="0" numFmtId="0" fontId="3" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fillId="0" fontId="0" numFmtId="0" borderId="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left"/></xf><xf xfId="0" numFmtId="0" fontId="4" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" numFmtId="164" fontId="4" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="4" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fontId="0" numFmtId="0" fillId="5" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" fillId="0" fontId="0" numFmtId="166" borderId="1" applyNumberFormat="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ const styles=V25_XLSX_STYLES;
  return v25Zip([
   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],

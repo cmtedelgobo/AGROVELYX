@@ -140,3 +140,22 @@ button.v24-stat{text-align:left;cursor:pointer;font:inherit;color:inherit}button
 #v25-import summary{cursor:pointer;font-weight:600}
 #v25-import .modal-footer{align-items:center}
 .data-table td.v25-nw{white-space:nowrap}
+/* 2.5.2 — submenu "Movimentações da Fábrica" dentro de Fábrica de Ração */
+.v25-subgroup{margin:2px 0}
+.nav-sub .v25-subgroup-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600;color:#d7e6da}
+.nav-sub .v25-subgroup-toggle .lucide{color:#80d79e;transition:transform .15s}
+.v25-subgroup.open>.v25-subgroup-toggle .lucide{transform:rotate(180deg)}
+.v25-subgroup-items{display:none;margin-left:10px;padding-left:6px;border-left:1px solid #ffffff26}
+.v25-subgroup.open>.v25-subgroup-items{display:block}
+/* 2.5.2 — Farmácia (estoque) */
+.v252-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.v252-metrics button.module-metric{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid transparent}
+.v252-metric-crit{background:#fbf0d9!important}.v252-metric-crit strong{color:#7a5512}
+.v252-metric-zero{background:#fbe3e1!important}.v252-metric-zero strong{color:#8a2a22}
+.v252-on{border-color:#163d2b!important;box-shadow:0 0 0 2px #163d2b33}
+.v252-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.v252-crit{background:#fbf0d9;color:#7a5512}.v252-zero{background:#fbe3e1;color:#8a2a22}.v252-ok{background:#e6f0e9;color:#1d6544}
+.v252-row-crit td{background:#fffaf0}.v252-row-zero td{background:#fff5f4}
+.v252-min{width:72px;text-align:right;padding:4px 6px;border:1px solid #c9d6cd;border-radius:6px;font:inherit}
+.v252-last{margin:-4px 0 12px}
+@media(max-width:900px){.v252-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
