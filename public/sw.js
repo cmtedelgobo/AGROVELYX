@@ -1,5 +1,5 @@
 /* Cache somente arquivos públicos. APIs nunca são armazenadas. */
-const CACHE='agrovelyx-v261-ui-20261217';
+const CACHE='agrovelyx-v262-ui-20261217';
 const CORE=['./','./index.html','./styles.css','./app.js','./upgrade.js','./v23.js','./v231.js','./v24.js','./v25.js','./v252.js','./v26.js','./rh.js','./agrovelyx-brand-login.png','./stratechne-st.png','./login-pig-background.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

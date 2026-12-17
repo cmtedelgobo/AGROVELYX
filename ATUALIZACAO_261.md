@@ -17,6 +17,7 @@ Este pacote vai **por cima da 2.6 RH, que já está publicada**.
   - **Backup completo com anexos (ZIP)**.
   - **Carregar backup de RH**: confere se o arquivo está íntegro, mostra o que muda, baixa um backup de segurança antes e restaura.
   - **Automático**: ao clicar em RH dentro do AgroVelyx, o backup do RH é baixado **antes** de abrir o /RH. Abrindo o /rh direto, ele também baixa.
+- **Calendário**: os dias de feriado agora aparecem em cor forte (vermelho = nacional, azul = estadual, verde = municipal, amarelo = ponto facultativo). Se você cadastrar uma data que já existe, o sistema avisa e mostra onde ela está.
 - Em **Configurações do RH**, o mínimo por setor agora mostra também os setores padrão, mesmo antes de ter colaboradores neles.
 
 **No AgroVelyx (Administração)**
