@@ -6,7 +6,7 @@
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:JSON_HEADERS});
 const fail=(m,s=400)=>json({error:m},s);
-export const RH_TYPES=new Set(['ASO','CAT','Ocorrências','Certificados','Ponto importações','Ponto marcações','RH Configuração']);
+export const RH_TYPES=new Set(['RH Backups','Documentos','ASO','CAT','Ocorrências','Certificados','Ponto importações','Ponto marcações','RH Configuração']);
 
 export const MATRICULA_START=101020;
 export function nextMatricula(max){let n=Math.max(MATRICULA_START-2,Number(max)||0);if(n%2)n++;do{n+=2;}while(String(n).includes('13'));if(n>999998)throw Error('Faixa de matrículas esgotada.');return n;}
@@ -20,7 +20,7 @@ export async function handleRH(req,env,u,url,can){const db=env.DB;
   if(!env.FILES)return fail('Armazenamento de arquivos (R2) ainda não foi ligado. Veja as instruções do pacote.',503);
   const prefix=`${u.organization_id}/${u.farm_id}/`;
   if(req.method==='POST'){
-   if(!await can(db,u,'Colaboradores','write'))return fail('Não autorizado.',403);
+   if(!await can(db,u,'Colaboradores','write')&&!await can(db,u,'Documentos e conformidade','write'))return fail('Não autorizado.',403);
    const type=(req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
    if(!['application/pdf','image/jpeg','image/png','image/webp','text/plain','text/csv','application/octet-stream','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(type))return fail('Tipo de arquivo não permitido. Use PDF ou imagem.');
    const len=Number(req.headers.get('content-length')||0);if(len>10*1024*1024)return fail('Arquivo maior que 10 MB.',413);
@@ -32,7 +32,7 @@ export async function handleRH(req,env,u,url,can){const db=env.DB;
    await db.prepare('INSERT INTO audit_logs(id,organization_id,farm_id,user_id,action_type,module_name,entity_type,entity_id,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),u.organization_id,u.farm_id,u.user_id,'UPLOAD','RH','r2_file',key.slice(0,200),new Date().toISOString()).run();
    return json({ok:true,key,size:buf.byteLength,type,name});}
   if(req.method==='GET'){
-   if(!await can(db,u,'Colaboradores','read')&&!await can(db,u,'Colaboradores','write'))return fail('Não autorizado.',403);
+   if(!(await can(db,u,'Colaboradores','read')||await can(db,u,'Colaboradores','write')||await can(db,u,'Documentos e conformidade','read')||await can(db,u,'Documentos e conformidade','write')))return fail('Não autorizado.',403);
    const key=url.searchParams.get('key')||'';if(!key.startsWith(prefix)||key.includes('..'))return fail('Arquivo não encontrado.',404);
    const obj=await env.FILES.get(key);if(!obj)return fail('Arquivo não encontrado.',404);
    const name=obj.customMetadata?.name||key.split('/').pop();
@@ -123,3 +123,13 @@ export function buildCertPdf(d,farmName,code,origin){
  objs.forEach((o,i)=>{offs.push(off);push(`${i+1} 0 obj\n`);if(typeof o==='string')push(o);else{push(o.head);push(o.bin);push('\nendstream');}push('\nendobj\n');});
  const xs=off;push(`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${offs.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xs}\n%%EOF`);
  const out=new Uint8Array(off);let p=0;for(const ch of chunks){out.set(ch,p);p+=ch.length;}return out;}
+
+/* ===================== Backup total do sistema (somente leitura) =====================
+   Exporta, desta granja, todas as tabelas que têm farm_id (inclui erp_records e as tabelas agv23_/agv24_).
+   Não exporta tabelas de login/senha/sessão. Só OWNER/ADMIN. */
+const BACKUP_SKIP=new Set(['auth_sessions','auth_login_attempts','app_users','user_permissions','user_farm_access','access_permissions','_cf_KV','d1_migrations','sqlite_sequence']);
+export async function handleBackup(req,env,u){if(!['OWNER','ADMIN'].includes(u.role))return fail('Somente o administrador pode fazer o backup total.',403);
+ const db=env.DB;const t=await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();const tables={},counts={};
+ for(const {name,sql} of t.results){if(BACKUP_SKIP.has(name)||!/\bfarm_id\b/i.test(sql||''))continue;const safe=name.replace(/[^A-Za-z0-9_]/g,'');if(safe!==name)continue;
+  const rows=await db.prepare(`SELECT * FROM "${safe}" WHERE farm_id=? LIMIT 100000`).bind(u.farm_id).all();tables[name]=rows.results;counts[name]=rows.results.length;}
+ return json({format:'agrovelyx-backup-total',version:1,farmId:u.farm_id,farm:u.farm_name,createdAt:new Date().toISOString(),createdBy:u.username,counts,tables});}

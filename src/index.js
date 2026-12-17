@@ -1,7 +1,7 @@
 import {handleV231} from './v231.js';
 import {handleV23} from './v23.js';
 import {handleV24} from './v24.js';
-import {handleRH,handlePublic,RH_TYPES} from './rh.js';
+import {handleRH,handlePublic,handleBackup,RH_TYPES} from './rh.js';
 const permOf=t=>RH_TYPES.has(t)?'Colaboradores':t;
 const encoder=new TextEncoder();
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
@@ -48,4 +48,4 @@ if(!await verifyPassword(old,current.password_hash))return err('Senha atual inv�
 await env.DB.prepare('UPDATE app_users SET password_hash=? WHERE id=?').bind(await passwordHash(next),u.user_id).run();
 await env.DB.prepare('UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND id<>?').bind(u.user_id,u.session_id).run();
 return response({ok:true});
-}if(url.pathname==='/api/users')return usersEndpoint(req,env.DB,u,url);if(url.pathname==='/api/permissions'&&req.method==='POST')return permissionsEndpoint(req,env.DB,u);if(url.pathname.startsWith('/api/v24/'))return handleV24(req,env.DB,u,url);if(url.pathname.startsWith('/api/v231/'))return handleV231(req,env.DB,u,url);if(url.pathname.startsWith('/api/v23/'))return handleV23(req,env.DB,u,url);if(url.pathname==='/api/records')return recordsEndpoint(req,env.DB,u,url);if(url.pathname.startsWith('/api/rh/'))return await handleRH(req,env,u,url,can);return err('Endpoint não encontrado.',404);}catch(e){return err('Falha ao processar requisição.',500);}}};
+}if(url.pathname==='/api/users')return usersEndpoint(req,env.DB,u,url);if(url.pathname==='/api/permissions'&&req.method==='POST')return permissionsEndpoint(req,env.DB,u);if(url.pathname.startsWith('/api/v24/'))return handleV24(req,env.DB,u,url);if(url.pathname.startsWith('/api/v231/'))return handleV231(req,env.DB,u,url);if(url.pathname.startsWith('/api/v23/'))return handleV23(req,env.DB,u,url);if(url.pathname==='/api/records')return recordsEndpoint(req,env.DB,u,url);if(url.pathname.startsWith('/api/rh/'))return await handleRH(req,env,u,url,can);if(url.pathname==='/api/backup/full'&&req.method==='GET')return await handleBackup(req,env,u);return err('Endpoint não encontrado.',404);}catch(e){return err('Falha ao processar requisição.',500);}}};

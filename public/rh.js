@@ -118,7 +118,7 @@ function rhStaffPage(){const list=rhStaffFiltered(),all=rhList('Colaboradores').
  <label class="field"><span>Buscar por nome, matrícula, CPF ou PIS</span><input type="search" id="rh-emp-text" value="${esc(rhC.text)}" placeholder="Ex.: 101020, Maria, 123.456"></label></section>
  <section class="panel"><h3>${list.length} colaborador(es)</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Matrícula</th><th>Nome</th><th>CPF</th><th>Cargo</th><th>Setor</th><th>Admissão</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
  ${list.map(e=>`<tr class="${['Inativo','Desligado'].includes(e.Situação)?'v25-canceled':''}"><td class="v25-nw"><b>${esc(e.Matrícula||'—')}</b></td><td>${esc(e['Nome completo'])}</td><td class="v25-nw">${esc(rhCpfFmt(e.CPF))}</td><td>${esc(e.Cargo||'')}</td><td>${esc(v26Sector(e))}</td><td class="v25-nw">${v25BR(e.Admissão)}</td><td>${esc(e.Situação||'Ativo')}</td>
-  <td class="v25-nw"><button type="button" class="table-action" data-rh="empView" data-id="${esc(e._id)}">Ficha</button> <button type="button" class="table-action" data-rh="empEdit" data-id="${esc(e._id)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="8">Nenhum colaborador com esses filtros.</td></tr>'}</tbody></table></div></section>`;}
+  <td class="v25-nw"><button type="button" class="table-action" data-rh="empView" data-id="${esc(e._id)}">Ficha</button> <button type="button" class="table-action" data-rh="empEdit" data-id="${esc(e._id)}">Editar</button> <button type="button" class="table-action" data-rh="docOpen" data-id="${esc(e._id)}">Ver documentos</button></td></tr>`).join('')||'<tr><td colspan="8">Nenhum colaborador com esses filtros.</td></tr>'}</tbody></table></div></section>`;}
 function rhSectorOptions(){return [...new Set([...RH_SETORES_PADRAO,...rhList('Colaboradores').map(e=>e['Setor principal']).filter(Boolean),...rhList('Cargos e setores').map(x=>x.Setor).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));}
 function rhCargoOptions(){return [...new Set([...rhList('Cargos e setores').map(x=>x['Cargo / função']).filter(Boolean),...rhList('Colaboradores').map(e=>e.Cargo).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));}
 function rhEmpForm(id=''){const e=rhList('Colaboradores').find(x=>x._id===id)||{};const v=k=>e[k]??'';
@@ -156,7 +156,7 @@ function rhEmpView(id){const e=rhList('Colaboradores').find(x=>x._id===id);if(!e
  const p=v26CurrentPattern(e);
  rhModal('rh-ficha','Ficha do colaborador',`<div class="v231-info-grid">${row('Matrícula',e.Matrícula)}${row('Nome',e['Nome completo'])}${row('CPF',rhCpfFmt(e.CPF))}${row('PIS',rhPisFmt(e.PIS))}${row('Cargo',e.Cargo)}${row('Setor',v26Sector(e))}${row('Admissão',v25BR(e.Admissão))}${row('Situação',e.Situação||'Ativo')}${row('Telefone',e.Telefone)}${row('Superior',e['Superior imediato'])}${row('Jornada',e['Jornada semanal (h)']?e['Jornada semanal (h)']+' h/semana':'')}${row('Regime de ponto',e['Regime de ponto'])}${row('Escala atual',p?`${p.Entrada} às ${p.Saída} · ${v26FolgaTxt(p)}`:'Sem escala')}</div>
  <h3>Histórico</h3><div class="rh-timeline">${[...asos.map(a=>({d:a['Data do exame'],t:`ASO ${a.Tipo} — ${a.Resultado||''}`})),...ocs.map(o=>({d:o.Data,t:`Ocorrência: ${o.Tipo}${o.Situação==='Cancelada'?' (cancelada)':''} — ${o.Descrição||''}`})),...trs.map(t=>({d:t.Data,t:`Treinamento: ${t.Treinamento} (${t.Presenças?.[e._id]||t.Situação||'Previsto'})`})),...cats.map(c=>({d:c['Data do acidente'],t:`CAT: ${c['Tipo de acidente']||''} — ${c.Situação||''}`})),...aus.map(a=>({d:a['Data inicial'],t:`${a.Tipo}: ${v25BR(a['Data inicial'])} a ${v25BR(a['Data final'])}`})),...(e.Admissão?[{d:e.Admissão,t:'Admissão'}]:[])].sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(x=>`<div><b>${v25BR(x.d)||'—'}</b><span>${esc(x.t)}</span></div>`).join('')||'<p class="muted">Sem registros.</p>'}</div>`,
- `<button type="button" class="secondary-button" data-v25="close" data-target="rh-ficha">Fechar</button><button type="button" class="primary-button" data-rh="empEdit" data-id="${esc(id)}">Editar</button>`,true);}
+ `<button type="button" class="secondary-button" data-v25="close" data-target="rh-ficha">Fechar</button><button type="button" class="secondary-button" data-rh="docOpen" data-id="${esc(id)}">Ver documentos</button><button type="button" class="primary-button" data-rh="empEdit" data-id="${esc(id)}">Editar</button>`,true);}
 function rhEmpExport(kind){const list=rhStaffFiltered();if(!list.length)return notify('Nenhum colaborador para exportar.',true);
  const H=['Matrícula','Nome','CPF','PIS','Cargo','Setor','Admissão','Situação','Telefone','E-mail','Superior imediato','Jornada (h/semana)','Regime de ponto'];
  const rows=list.map(e=>[e.Matrícula||'',e['Nome completo'],rhCpfFmt(e.CPF),rhPisFmt(e.PIS),e.Cargo||'',v26Sector(e),v25BR(e.Admissão),e.Situação||'Ativo',e.Telefone||'',e['E-mail']||'',e['Superior imediato']||'',e['Jornada semanal (h)']||'',e['Regime de ponto']||'']);
@@ -381,7 +381,7 @@ async function rhPontoSave(btn){if(!rhPonto)return;btn.disabled=true;const P=rhP
  rhPonto=null;rhClose('rh-pt');render();notify(`Importação gravada: ${n} colaborador(es).${key?'':' (Arquivo original não guardado: R2 ainda não ligado.)'}`);}catch(e){btn.disabled=false;notify(e.message,true);}}
 
 /* ============================ Configurações ============================ */
-function rhCfgPage(){const cfg=rhCfg();const sectors=[...new Set([...v26Sectors()])];const cargos=rhCargoOptions();
+function rhCfgPage(){const cfg=rhCfg();const sectors=[...new Set([...v26Sectors(),...rhSectorOptions()])].filter(x=>x!=='Sem setor').sort((a,b)=>a.localeCompare(b,'pt-BR'));const cargos=rhCargoOptions();
  content.innerHTML=shellHero('Configurações do RH','Travas da escala, prazos do ASO, município e logomarca da granja para certificados e listas de presença.','RH')+
  `<form id="rh-cfg-form"><section class="panel"><h3>Travas da escala</h3><div class="v25-filter-grid">${rhF.num('Máx dias seguidos','Máximo de dias seguidos trabalhando',cfg['Máx dias seguidos'],{step:'1'})}${rhF.num('Descanso mínimo (h)','Descanso mínimo entre jornadas (h)',cfg['Descanso mínimo (h)'],{step:'0.5'})}</div>
   <h4>Mínimo de pessoas trabalhando por dia, por setor (0 = sem trava)</h4><div class="v25-filter-grid">${sectors.map(s=>`<label class="field"><span>${esc(s)}</span><input type="number" min="0" step="1" data-min-sec="${esc(s)}" value="${esc((cfg['Mínimo por setor']||{})[s]||0)}"></label>`).join('')||'<p class="muted">Cadastre colaboradores com setor.</p>'}</div></section>
@@ -410,9 +410,9 @@ function rhDash(){const staff=v26Staff(),all=rhList('Colaboradores').filter(e=>e
  <h3 style="margin-top:16px">Avisos</h3><ul class="rh-warn-list">${[...asoBad.slice(0,5).map(x=>`ASO: ${x.e['Nome completo']} — ${x.st}`),...cats.slice(0,5).map(c=>`CAT ${c['Número interno']}: ${rhCatPrazo(c).st}`),...certs.slice(0,5).map(c=>`Certificado de ${c.Participante} (${c.Treinamento}) vence ${v25BR(c['Validade até'])}`),...al.slice(0,5).map(a=>a.msg)].map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nenhum aviso.</li>'}</ul></section></div>`;}
 
 /* =============================== Navegação =============================== */
-const RH_MENU=[['Painel do RH','dashboard'],['Colaboradores','users'],['Cargos e setores','users'],['Escalas','calendar',['Escala da semana','Escalas cadastradas','Configurações de mensagens','Relatório de escalas']],['Calendário','calendar'],['Relógio de ponto','clock'],['Ocorrências','document'],['Férias e ausências','calendar'],['Treinamentos','document'],['ASO','shield'],['CAT','shield',['Abertura de CAT','Registro de CAT']],['Configurações do RH','settings']];
+const RH_MENU=[['Painel do RH','dashboard'],['Colaboradores','users'],['Cargos e setores','users'],['Organograma','network',['Organograma resumido','Organograma detalhado']],['Escalas','calendar',['Escala da semana','Escalas cadastradas','Configurações de mensagens','Relatório de escalas']],['Calendário','calendar'],['Relógio de ponto','clock'],['Ocorrências','document'],['Férias e ausências','calendar'],['Treinamentos','document'],['ASO','shield'],['CAT','shield',['Abertura de CAT','Registro de CAT']],['Configurações do RH','settings'],['Backups','save']];
 const RH_PAGES={'Painel do RH':rhDash,'Colaboradores':rhStaffPage,'Cargos e setores':()=>renderHierarchy(),'Escala da semana':()=>v26WeekPage(),'Escalas':()=>v26WeekPage(),'Escalas cadastradas':()=>v26ListPage(),'Configurações de mensagens':()=>v26ConfigPage(),'Relatório de escalas':()=>v26ReportPage(),'Calendário':rhCalPage,'Relógio de ponto':rhPontoPage,'Ocorrências':rhOcPage,'Férias e ausências':rhAusPage,'Treinamentos':rhTrPage,'ASO':rhAsoPage,'Abertura de CAT':()=>rhCatOpenPage(rhCatEditId||''),'Registro de CAT':rhCatListPage,'Configurações do RH':rhCfgPage};
-let rhCatEditId='';const rhOpen=new Set(['Escalas','CAT']);
+let rhCatEditId='';const rhOpen=new Set(['Organograma','Escalas','CAT']);
 if(RH_MODE){
  document.title='AgroVelyx /RH | Stratéchne';group='RH';page='Painel do RH';expanded='RH';
  drawNav=function(){nav.innerHTML=RH_MENU.map(([n,ic,sub])=>sub?`<button class="nav-group ${rhOpen.has(n)?'expanded':''}" data-rhx="${esc(n)}">${icon(ic)}<span>${esc(n)}</span>${icon('chevron',15)}</button><div class="nav-sub ${rhOpen.has(n)?'open':''}">${sub.map(s=>`<button class="${page===s?'active':''}" data-rhp="${esc(s)}">${esc(s)}</button>`).join('')}</div>`
@@ -427,7 +427,7 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-rhx]');if(
  const p=e.target.closest('[data-rhp]');if(p){e.stopImmediatePropagation();page=p.dataset.rhp;rhCatEditId='';render();window.scrollTo(0,0);}},true);
 
 /* ============================== Ações ============================== */
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.rh,id=b.dataset.id;try{switch(a){
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh]');if(!b||/^(org|doc|bk)/.test(b.dataset.rh))return;e.stopImmediatePropagation();const a=b.dataset.rh,id=b.dataset.id;try{switch(a){
  case 'go':page=b.dataset.page;render();window.scrollTo(0,0);break;
  case 'empNew':rhEmpForm();break;case 'empEdit':rhClose('rh-ficha');rhEmpForm(id);break;case 'empView':rhEmpView(id);break;case 'empSave':await rhEmpSave(b);break;case 'genMat':await rhGenMat(b);break;
  case 'empSit':rhC.sit=b.dataset.v;render();break;case 'rhsector':rhC.sector=b.dataset.sector;render();break;case 'empXlsx':rhEmpExport('xlsx');break;case 'empCsv':rhEmpExport('csv');break;
@@ -463,3 +463,286 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.rhT!==undef
  if(t.id==='rh-tr-filter'){const q=v25N(t.value);document.querySelectorAll('.rh-tr-staff label').forEach(l=>l.style.display=!q||l.dataset.q.includes(q)?'':'none');return;}
  const map={'rh-emp-text':[rhC,'text'],'rh-oc-text':[rhO,'text']};const m=map[t.id];if(!m)return;clearTimeout(window.rhTyping);window.rhTyping=setTimeout(()=>{m[0][m[1]]=t.value;render();const i=document.getElementById(t.id);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},300);});
 if(RH_MODE){const rhHeroBase=shellHero;shellHero=function(t,s,c){return rhHeroBase(t,s,c).replace(/AGROVELYX SUÍNOS · VERSÃO [\d.]+/,'AGROVELYX /RH · STRATÉCHNE RH');};}
+
+/* ============================== Organograma ==============================
+   Resumido: só cargos e posição. Detalhado: colaboradores (nome, cargo, setor, chefia direta).
+   Os quadros podem ser arrastados (mouse ou dedo) e editados com um clique. Posições ficam salvas na configuração do RH. */
+const ORG={w:{res:180,det:210},h:{res:66,det:92},gx:28,gy:70,pad:30};
+const rhOrgCfg=k=>rhCfg()[k]||{};
+function rhOrgResumido(){const cfg=rhOrgCfg('Organograma resumido');const staff=v26Staff();const hidden=new Set(cfg.ocultos||[]);
+ const cargos=[...new Set([...rhList('Cargos e setores').map(x=>x['Cargo / função']).filter(Boolean),...staff.map(e=>e.Cargo).filter(Boolean),...Object.keys(cfg.extras||{})])].filter(c=>!hidden.has(c));
+ const pai={};const ref=Object.fromEntries(rhList('Cargos e setores').filter(x=>x['Cargo / função']).map(x=>[x['Cargo / função'],x]));
+ for(const c of cargos){const r=ref[c];if(r?.['Relação hierárquica']==='Abaixo de'&&r['Cargo de referência'])pai[c]=r['Cargo de referência'];}
+ for(const c of cargos){const r=ref[c];if(r?.['Relação hierárquica']==='Paralelo de'&&r['Cargo de referência']&&pai[r['Cargo de referência']])pai[c]??=pai[r['Cargo de referência']];}
+ for(const e of staff){const sup=rhOrgSupEmp(e);if(e.Cargo&&sup?.Cargo&&sup.Cargo!==e.Cargo)pai[e.Cargo]??=sup.Cargo;}
+ Object.assign(pai,cfg.pai||{});for(const c of Object.keys(pai))if(!cargos.includes(pai[c])||pai[c]===c)delete pai[c];
+ const setorOf=c=>{const m=new Map();for(const e of staff)if(e.Cargo===c)m.set(v26Sector(e),(m.get(v26Sector(e))||0)+1);return ref[c]?.Setor||[...m.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||'';};
+ return cargos.map(c=>({id:c,title:c,sub:setorOf(c),count:staff.filter(e=>e.Cargo===c).length,parent:pai[c]||''}));}
+function rhOrgSupEmp(e){if(!e)return null;const staff=v26Staff();if(e['Superior imediato ID'])return staff.find(x=>x._id===e['Superior imediato ID'])||null;const n=v25N(e['Superior imediato']);return n?staff.find(x=>x._id!==e._id&&v25N(x['Nome completo'])===n)||null:null;}
+function rhOrgDetalhado(){return v26Staff().map(e=>{const s=rhOrgSupEmp(e);return {id:e._id,title:e['Nome completo'],sub:e.Cargo||'Sem cargo',sub2:v26Sector(e),mat:e.Matrícula||'',parent:s&&s._id!==e._id?s._id:''};});}
+function rhOrgLayout(nodes,kind,saved){const W=ORG.w[kind],H=ORG.h[kind];const by=Object.fromEntries(nodes.map(n=>[n.id,n]));
+ const kids=new Map();for(const n of nodes){const p=by[n.parent]&&!rhOrgCycle(by,n.id,n.parent)?n.parent:'';n._p=p;if(!kids.has(p))kids.set(p,[]);kids.get(p).push(n);}
+ for(const l of kids.values())l.sort((a,b)=>String(a.title).localeCompare(String(b.title),'pt-BR'));
+ const width=n=>{const k=kids.get(n.id)||[];n._w=k.length?Math.max(W,k.reduce((a,c)=>a+width(c),0)+ORG.gx*(k.length-1)):W;return n._w;};
+ const place=(n,x,depth)=>{n._ax=x+(n._w-W)/2;n._ay=ORG.pad+depth*(H+ORG.gy);let cx=x;for(const c of (kids.get(n.id)||[])){place(c,cx,depth+1);cx+=c._w+ORG.gx;}};
+ let x=ORG.pad;for(const r of (kids.get('')||[])){width(r);place(r,x,0);x+=r._w+ORG.gx*2;}
+ for(const n of nodes){const p=saved?.[n.id];n.x=p?p.x:(n._ax??ORG.pad);n.y=p?p.y:(n._ay??ORG.pad);}return nodes;}
+function rhOrgCycle(by,id,parent){let p=parent,i=0;while(p&&i++<200){if(p===id)return true;p=by[p]?._p??by[p]?.parent;}return false;}
+const rhOrgState={kind:'res',nodes:[]};
+function rhOrgPage(kind){rhOrgState.kind=kind;const isRes=kind==='res';const key=isRes?'Organograma resumido':'Organograma detalhado';const nodes=rhOrgLayout(isRes?rhOrgResumido():rhOrgDetalhado(),kind,rhOrgCfg(key).pos||{});rhOrgState.nodes=nodes;
+ content.innerHTML=shellHero(isRes?'Organograma resumido':'Organograma detalhado',isRes?'Só as funções e a posição de cada uma. Arraste os quadros para organizar e clique para editar.':'Nomes, funções, setor e chefia direta. Arraste os quadros e clique para trocar o superior ou editar o colaborador.','RH / Organograma')+
+ `<div class="v231-toolbar">${isRes?'<button type="button" class="primary-button" data-rh="orgNewCargo">+ Novo cargo</button>':'<button type="button" class="primary-button" data-rh="empNew">+ Novo colaborador</button>'}<button type="button" class="secondary-button" data-rh="orgAuto">Organizar automaticamente</button><button type="button" class="secondary-button" data-rh="orgPrint">Imprimir / PDF</button>${isRes&&(rhOrgCfg(key).ocultos||[]).length?`<button type="button" class="secondary-button" data-rh="orgUnhide">Mostrar cargos ocultos (${rhOrgCfg(key).ocultos.length})</button>`:''}</div>
+ <p class="muted rh-org-help">Arraste para mover (a posição salva sozinha) · clique no quadro para editar · o superior define as linhas.</p>
+ <section class="panel rh-org-wrap"><div class="rh-org" id="rh-org">${nodes.length?'':'<p class="muted">Cadastre colaboradores ou cargos para montar o organograma.</p>'}</div></section>`;rhOrgDraw();}
+function rhOrgDraw(){const box=document.getElementById('rh-org');if(!box)return;const k=rhOrgState.kind,W=ORG.w[k],H=ORG.h[k],nodes=rhOrgState.nodes;if(!nodes.length)return;const by=Object.fromEntries(nodes.map(n=>[n.id,n]));
+ const maxX=Math.max(...nodes.map(n=>n.x+W))+ORG.pad,maxY=Math.max(...nodes.map(n=>n.y+H))+ORG.pad;
+ const lines=nodes.filter(n=>n._p&&by[n._p]).map(n=>{const p=by[n._p];const x1=p.x+W/2,y1=p.y+H,x2=n.x+W/2,y2=n.y;const my=y1+(y2-y1)/2;return `<path d="M${x1} ${y1} V${my} H${x2} V${y2}" />`;}).join('');
+ box.style.width=maxX+'px';box.style.height=maxY+'px';
+ box.innerHTML=`<svg class="rh-org-lines" width="${maxX}" height="${maxY}">${lines}</svg>`+nodes.map(n=>`<div class="rh-org-node rh-org-${k}" data-org="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px;width:${W}px;height:${H}px"><strong>${esc(n.title)}</strong>${k==='res'?`<small>${esc(n.sub||'')}</small><span>${n.count} colaborador(es)</span>`:`<small>${esc(n.sub)}</small><span>${esc(n.sub2)}${n.mat?' · '+esc(n.mat):''}</span>`}</div>`).join('');}
+let rhOrgDrag=null,rhOrgSaveT=null;
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('.rh-org-node');if(!el||e.button>0)return;const n=rhOrgState.nodes.find(x=>x.id===el.dataset.org);if(!n)return;
+ rhOrgDrag={n,el,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y,moved:false};el.setPointerCapture(e.pointerId);el.classList.add('rh-org-drag');e.preventDefault();});
+document.addEventListener('pointermove',e=>{const d=rhOrgDrag;if(!d)return;const dx=e.clientX-d.sx,dy=e.clientY-d.sy;if(!d.moved&&Math.hypot(dx,dy)<5)return;d.moved=true;
+ d.n.x=Math.max(0,Math.round((d.ox+dx)/10)*10);d.n.y=Math.max(0,Math.round((d.oy+dy)/10)*10);d.el.style.left=d.n.x+'px';d.el.style.top=d.n.y+'px';
+ const by=Object.fromEntries(rhOrgState.nodes.map(n=>[n.id,n])),k=rhOrgState.kind,W=ORG.w[k],H=ORG.h[k];const svg=document.querySelector('#rh-org .rh-org-lines');
+ if(svg)svg.innerHTML=rhOrgState.nodes.filter(n=>n._p&&by[n._p]).map(n=>{const p=by[n._p];const x1=p.x+W/2,y1=p.y+H,x2=n.x+W/2,y2=n.y;const my=y1+(y2-y1)/2;return `<path d="M${x1} ${y1} V${my} H${x2} V${y2}" />`;}).join('');});
+document.addEventListener('pointerup',e=>{const d=rhOrgDrag;if(!d)return;rhOrgDrag=null;d.el.classList.remove('rh-org-drag');
+ if(!d.moved){rhOrgEdit(d.n.id);return;}rhOrgDraw();clearTimeout(rhOrgSaveT);rhOrgSaveT=setTimeout(rhOrgSavePos,600);});
+async function rhOrgSavePos(){const k=rhOrgState.kind,key=k==='res'?'Organograma resumido':'Organograma detalhado';const cur=rhOrgCfg(key);
+ try{await rhSaveCfg({[key]:{...cur,pos:Object.fromEntries(rhOrgState.nodes.map(n=>[n.id,{x:n.x,y:n.y}]))}});notify('Posição salva.');}catch(err){notify('Não foi possível salvar a posição: '+err.message,true);}}
+function rhOrgEdit(id){const k=rhOrgState.kind,nodes=rhOrgState.nodes,n=nodes.find(x=>x.id===id);if(!n)return;const by=Object.fromEntries(nodes.map(x=>[x.id,x]));
+ const desc=new Set([id]);let grew=true;while(grew){grew=false;for(const x of nodes)if(x._p&&desc.has(x._p)&&!desc.has(x.id)){desc.add(x.id);grew=true;}}
+ const opts=nodes.filter(x=>!desc.has(x.id)).sort((a,b)=>String(a.title).localeCompare(String(b.title),'pt-BR')).map(x=>[x.id,k==='res'?x.title:`${x.title} — ${x.sub}`]);
+ if(k==='res'){const ref=rhList('Cargos e setores').find(x=>x['Cargo / função']===id);
+  rhModal('rh-orge','Editar cargo',`<form id="rh-orge-form" class="form-grid" data-id="${esc(id)}">${rhF.text('nome','Nome do cargo',n.title,{req:true,wide:true})}${rhF.text('setor','Setor',ref?.Setor||n.sub||'')}${rhF.sel('pai','Subordinado a',opts,n._p,{})}<p class="muted v25-wide">${n.count} colaborador(es) com este cargo. Trocar o nome atualiza o cargo deles também.</p></form>`,
+  `<button type="button" class="secondary-button" data-rh="orgHide" data-id="${esc(id)}">Ocultar do organograma</button><button type="button" class="secondary-button" data-v25="close" data-target="rh-orge">Cancelar</button><button type="button" class="primary-button" data-rh="orgSaveCargo">Salvar</button>`);}
+ else{const e=v26Emp(id);rhModal('rh-orge','Editar no organograma',`<form id="rh-orge-form" class="form-grid" data-id="${esc(id)}"><div class="field v25-wide"><span>Colaborador</span><strong>${esc(rhEmpLabel(e))}</strong></div>
+  <label class="field"><span>Cargo</span><input name="Cargo" list="rh-cargos2" value="${esc(e.Cargo||'')}" maxlength="120"><datalist id="rh-cargos2">${rhCargoOptions().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
+  <label class="field"><span>Setor</span><input name="Setor principal" list="rh-setores2" value="${esc(e['Setor principal']||'')}" maxlength="120"><datalist id="rh-setores2">${rhSectorOptions().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
+  ${rhF.sel('sup','Chefia direta (superior)',opts,n._p,{wide:true})}</form>`,
+  `<button type="button" class="secondary-button" data-rh="empView" data-id="${esc(id)}">Ver ficha</button><button type="button" class="secondary-button" data-v25="close" data-target="rh-orge">Cancelar</button><button type="button" class="primary-button" data-rh="orgSaveEmp">Salvar</button>`);}}
+async function rhOrgSaveCargo(btn){const f=document.getElementById('rh-orge-form');if(!f.reportValidity())return;const old=f.dataset.id,v=rhFormVals(f),nome=v.nome.trim();const key='Organograma resumido',cur=rhOrgCfg(key);
+ if(nome!==old&&rhCargoOptions().includes(nome)&&!confirm(`Já existe o cargo "${nome}". Juntar os dois?`))return;btn.disabled=true;
+ try{const pai={...(cur.pai||{})};delete pai[old];if(v.pai)pai[nome]=v.pai;else pai[nome]='';for(const c of Object.keys(pai))if(pai[c]===old)pai[c]=nome;
+  const pos={...(cur.pos||{})};if(pos[old]){pos[nome]=pos[old];if(nome!==old)delete pos[old];}const extras={...(cur.extras||{})};if(extras[old]){delete extras[old];extras[nome]=true;}
+  if(nome!==old){for(const e of rhList('Colaboradores').filter(x=>x.Cargo===old))await storeSpecial('Colaboradores',{Cargo:nome},e._id,e);}
+  const ref=rhList('Cargos e setores').find(x=>x['Cargo / função']===old);if(ref&&(nome!==old||v.setor!==(ref.Setor||'')))await rhPut('Cargos e setores',{...ref,'Cargo / função':nome,Setor:v.setor,_updated:new Date().toISOString()});
+  else if(!ref&&v.setor)await rhPut('Cargos e setores',{...rhNew(),'Cargo / função':nome,Setor:v.setor});
+  if(!pai[nome])delete pai[nome];
+  await rhSaveCfg({[key]:{...cur,pai:Object.fromEntries(Object.entries({...pai,...(v.pai?{}:{[nome]:''})}).map(([a,b])=>[a,b])),pos,extras}});rhClose('rh-orge');render();notify('Cargo salvo.');}catch(err){btn.disabled=false;notify(err.message,true);}}
+async function rhOrgSaveEmp(btn){const f=document.getElementById('rh-orge-form');const id=f.dataset.id,e=rhList('Colaboradores').find(x=>x._id===id);const v=rhFormVals(f);const sup=v26Emp(v.sup);btn.disabled=true;
+ try{await storeSpecial('Colaboradores',{Cargo:v.Cargo,'Setor principal':v['Setor principal'],'Superior imediato':sup?sup['Nome completo']:'','Superior imediato ID':sup?sup._id:''},id,e);rhClose('rh-orge');render();notify('Organograma atualizado.');}catch(err){btn.disabled=false;notify(err.message,true);}}
+function rhOrgPrint(){const box=document.getElementById('rh-org');if(!box)return;const title=page;
+ rhPrintDoc(title,`%HEAD%<h1>${esc(title)}</h1><div style="position:relative;transform-origin:0 0;zoom:${Math.min(1,1050/box.offsetWidth).toFixed(3)}">${box.outerHTML}</div><style>.rh-org{position:relative}.rh-org-lines{position:absolute;left:0;top:0}.rh-org-lines path{fill:none;stroke:#7a8aa8;stroke-width:1.6}.rh-org-node{position:absolute;box-sizing:border-box;border:1.5px solid #1d2b4f;border-radius:10px;padding:7px 9px;background:#fff;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden}.rh-org-node strong{font-size:12px}.rh-org-node small,.rh-org-node span{font-size:10px;color:#556}</style>`.replace('%LOGOS%',''),true);}
+RH_PAGES['Organograma resumido']=()=>rhOrgPage('res');RH_PAGES['Organograma detalhado']=()=>rhOrgPage('det');RH_PAGES['Organograma']=()=>rhOrgPage('res');
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh^="org"]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.rh;try{switch(a){
+ case 'orgAuto':{if(!confirm('Reorganizar todos os quadros automaticamente? As posições arrastadas à mão serão trocadas.'))break;const key=rhOrgState.kind==='res'?'Organograma resumido':'Organograma detalhado';await rhSaveCfg({[key]:{...rhOrgCfg(key),pos:{}}});render();notify('Organograma reorganizado.');break;}
+ case 'orgPrint':rhOrgPrint();break;
+ case 'orgNewCargo':{const n=prompt('Nome do novo cargo:');if(!n?.trim())break;const key='Organograma resumido',cur=rhOrgCfg(key);await rhSaveCfg({[key]:{...cur,extras:{...(cur.extras||{}),[n.trim()]:true},ocultos:(cur.ocultos||[]).filter(x=>x!==n.trim())}});render();rhOrgEdit(n.trim());break;}
+ case 'orgHide':{const key='Organograma resumido',cur=rhOrgCfg(key);await rhSaveCfg({[key]:{...cur,ocultos:[...new Set([...(cur.ocultos||[]),b.dataset.id])]}});rhClose('rh-orge');render();notify('Cargo oculto do organograma.');break;}
+ case 'orgUnhide':{const key='Organograma resumido';await rhSaveCfg({[key]:{...rhOrgCfg(key),ocultos:[]}});render();break;}
+ case 'orgSaveCargo':await rhOrgSaveCargo(b);break;
+ case 'orgSaveEmp':await rhOrgSaveEmp(b);break;
+ }}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
+
+/* ======================= Documentos do colaborador =======================
+   Junta num lugar só: documentos enviados (contrato, RG, CTPS...), ASO, atestados e ocorrências, férias e afastamentos,
+   CAT e certificados de treinamento. Filtro por tipo, período e texto; download individual ou ZIP com tudo o que está filtrado. */
+const RH_DOC_TIPOS=['Contrato de trabalho','Aditivo contratual','Ficha de registro','RG / CNH','CPF','CTPS','Título de eleitor','Certificado de reservista','Comprovante de residência','Certidão (nascimento/casamento)','Comprovante de escolaridade','Termo / declaração assinada','Recibo de EPI','Atestado médico','Outro'];
+const rhDocS={emp:'',cat:'Todos',from:'',to:'',text:'',sel:new Set()};
+function rhDocItems(empId){const e=rhList('Colaboradores').find(x=>x._id===empId);if(!e)return [];const same=r=>r['Colaborador ID']===e._id||(!r['Colaborador ID']&&v25N(r.Colaborador)===v25N(e['Nome completo']));const out=[];
+ const push=(cat,date,desc,a,rec,extra={})=>out.push({cat,date:date||'',desc:desc||'',name:a.name,url:`/api/rh/files?key=${encodeURIComponent(a.key)}`,key:a.key,size:a.size||0,rec,...extra});
+ for(const d of rhList('Documentos').filter(x=>x.Situação!=='Removido'&&same(x)))for(const a of (d.Anexos||[]))push(d.Tipo||'Documento',d.Data,d.Descrição,a,d,{removable:true});
+ for(const r of rhList('ASO').filter(x=>x.Situação!=='Cancelado'&&same(x)))for(const a of (r.Anexos||[]))push('ASO',r['Data do exame'],`${r.Tipo} · ${r.Resultado||''}`,a,r);
+ for(const r of rhList('Ocorrências').filter(x=>x.Situação!=='Cancelada'&&same(x)))for(const a of (r.Anexos||[]))push(r.Tipo==='Atestado médico'?'Atestado médico':'Ocorrência',r.Data,`${r.Tipo} · ${r.Descrição||''}`,a,r);
+ for(const r of rhList('Férias e ausências').filter(x=>x.Situação!=='Rejeitada'&&same(x)))for(const a of (r.Anexos||[]))push(r.Tipo==='Atestado'?'Atestado médico':r.Tipo||'Ausência',r['Data inicial'],`${r.Tipo} · ${v25BR(r['Data inicial'])} a ${v25BR(r['Data final'])}`,a,r);
+ for(const r of rhList('CAT').filter(same))for(const a of (r.Anexos||[]))push('CAT',r['Data do acidente'],`${r['Número interno']||''} · ${r['Tipo de acidente']||''}`,a,r);
+ for(const c of rhList('Certificados').filter(x=>x.Situação!=='Cancelado'&&x['Participante ID']===e._id))out.push({cat:'Treinamento / certificado',date:c.Data,desc:`${c.Treinamento} · código ${c.Código}${c['Validade até']?' · válido até '+v25BR(c['Validade até']):''}`,name:`Certificado_${v25Slug(c.Treinamento)}_${c.Código}.pdf`,url:`/api/public/certificado/${c.Código}/pdf`,rec:c,generated:true});
+ return out.map((x,i)=>({...x,id:String(i)})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
+function rhDocFiltered(){const q=v25N(rhDocS.text);return rhDocItems(rhDocS.emp).filter(x=>(rhDocS.cat==='Todos'||x.cat===rhDocS.cat)&&(!rhDocS.from||x.date>=rhDocS.from)&&(!rhDocS.to||x.date<=rhDocS.to)&&(!q||v25N(x.cat+' '+x.desc+' '+x.name).includes(q)));}
+function rhDocOpen(empId){if(empId&&empId!==rhDocS.emp)Object.assign(rhDocS,{emp:empId,cat:'Todos',from:'',to:'',text:''});rhDocS.sel=new Set();const e=rhList('Colaboradores').find(x=>x._id===rhDocS.emp);if(!e)return;rhClose('rh-ficha');
+ const all=rhDocItems(e._id),list=rhDocFiltered();const cats=[...new Set(all.map(x=>x.cat))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ rhModal('rh-docs','Documentos — '+rhEmpLabel(e),`<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="docNew">+ Enviar documento</button><button type="button" class="secondary-button" data-rh="docZip" ${list.length?'':'disabled'}>Baixar ZIP (${list.length} filtrado${list.length===1?'':'s'})</button><button type="button" class="secondary-button" data-rh="docZipSel" disabled>Baixar ZIP dos marcados</button></div>
+ <div class="v24-tabs">${['Todos',...cats].map(c=>`<button type="button" class="${rhDocS.cat===c?'active':''}" data-rh="docCat" data-k="${esc(c)}">${esc(c)} ${c==='Todos'?all.length:all.filter(x=>x.cat===c).length}</button>`).join('')}</div>
+ <div class="v25-filter-grid"><label class="field"><span>De</span><input type="date" id="rh-doc-from" value="${rhDocS.from}"></label><label class="field"><span>Até</span><input type="date" id="rh-doc-to" value="${rhDocS.to}"></label><label class="field" style="grid-column:span 2"><span>Buscar</span><input type="search" id="rh-doc-text" value="${esc(rhDocS.text)}" placeholder="Ex.: contrato, NR-31, periódico"></label></div>
+ <div class="table-scroll v26-scroll"><table class="data-table"><thead><tr><th><input type="checkbox" id="rh-doc-all" aria-label="Marcar todos"></th><th>Tipo</th><th>Data</th><th>Descrição</th><th>Arquivo</th><th>Ações</th></tr></thead><tbody>
+ ${list.map(x=>`<tr><td><input type="checkbox" data-doc-sel="${x.id}"></td><td><span class="rh-chip">${esc(x.cat)}</span></td><td class="v25-nw">${v25BR(x.date)||'—'}</td><td>${esc(x.desc)}</td><td>${esc(x.name)}${x.size?` <small class="rh-sub">${(x.size/1024/1024).toFixed(2)} MB</small>`:''}${x.generated?'<small class="rh-sub">gerado na hora</small>':''}</td>
+  <td class="v25-nw"><a class="table-action" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a> <a class="table-action" href="${esc(x.url)}" download="${esc(x.name)}">Baixar</a>${x.removable?` <button type="button" class="table-action" data-rh="docDel" data-rec="${esc(x.rec._id)}">Remover</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6">${all.length?'Nenhum documento com esses filtros.':'Nenhum documento ainda. Envie o contrato e os outros documentos pelo botão "+ Enviar documento". Os anexos de ASO, atestados, CAT e os certificados aparecem aqui sozinhos.'}</td></tr>`}</tbody></table></div>`,
+ `<button type="button" class="secondary-button" data-v25="close" data-target="rh-docs">Fechar</button>`,true);}
+function rhDocNew(){const e=rhList('Colaboradores').find(x=>x._id===rhDocS.emp);
+ rhModal('rh-docn','Enviar documento — '+(e?.['Nome completo']||''),`<form id="rh-docn-form" class="form-grid">${rhF.sel('Tipo','Tipo de documento',RH_DOC_TIPOS,'',{req:true})}${rhF.date('Data','Data do documento',rhT())}${rhF.text('Descrição','Descrição',''
+ ,{wide:true,ph:'Ex.: contrato de experiência 45 dias'})}<label class="field v25-wide"><span>Arquivo(s) * (PDF ou foto, até 10 MB cada)</span><input type="file" name="__files" multiple accept=".pdf,image/*" required></label></form>`,
+ `<button type="button" class="secondary-button" data-v25="close" data-target="rh-docn">Cancelar</button><button type="button" class="primary-button" data-rh="docSave">Enviar</button>`);}
+async function rhDocSave(btn){const f=document.getElementById('rh-docn-form');if(!f.reportValidity())return;const e=rhList('Colaboradores').find(x=>x._id===rhDocS.emp);const v=rhFormVals(f);btn.disabled=true;btn.textContent='Enviando...';
+ try{const files=await rhCollectFiles(f,'documentos');await rhPut('Documentos',{...rhNew(),...v,'Colaborador ID':e._id,Colaborador:e['Nome completo'],Matrícula:e.Matrícula||'',Situação:'Ativo',Anexos:files});rhClose('rh-docn');rhDocOpen();notify(`${files.length} arquivo(s) enviado(s).`);}catch(err){btn.disabled=false;btn.textContent='Enviar';notify(err.message,true);}}
+async function rhDocZip(btn,onlySel){const e=rhList('Colaboradores').find(x=>x._id===rhDocS.emp);let list=rhDocFiltered();if(onlySel)list=list.filter(x=>rhDocS.sel.has(x.id));if(!list.length)return;
+ const label=btn.textContent;btn.disabled=true;const files=[],used=new Set(),fails=[];let n=0;
+ for(const x of list){btn.textContent=`Baixando ${++n}/${list.length}...`;try{const r=await fetch(x.url,{credentials:'same-origin'});if(!r.ok)throw Error(String(r.status));const buf=new Uint8Array(await r.arrayBuffer());
+  let name=`${v25Slug(x.cat)}/${x.date?x.date+'_':''}${x.name.replace(/[\\/:*?"<>|]/g,'_')}`;let k=1;while(used.has(name)){name=name.replace(/(\.[^./]+)?$/,m=>`_${++k}${m}`);}used.add(name);files.push([name,buf]);}catch{fails.push(x.name);}}
+ if(fails.length)files.push(['LEIA-ME_arquivos_que_falharam.txt',`Não foi possível baixar:\n${fails.join('\n')}\n`]);
+ const zip=new Blob([v25Zip(files)],{type:'application/zip'});v25Download(zip,`Documentos_${e?.Matrícula||''}_${v25Slug(e?.['Nome completo']||'colaborador')}.zip`);
+ btn.disabled=false;btn.textContent=label;notify(`ZIP gerado com ${files.length-(fails.length?1:0)} arquivo(s)${fails.length?` · ${fails.length} falharam`:''}.`,!!fails.length);}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh^="doc"]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.rh;try{switch(a){
+ case 'docOpen':rhDocOpen(b.dataset.id);break;case 'docNew':rhDocNew();break;case 'docSave':await rhDocSave(b);break;
+ case 'docCat':rhDocS.cat=b.dataset.k;rhDocOpen();break;
+ case 'docZip':await rhDocZip(b,false);break;case 'docZipSel':await rhDocZip(b,true);break;
+ case 'docDel':{const r=rhList('Documentos').find(x=>x._id===b.dataset.rec);if(!r||!confirm(`Remover "${r.Tipo}" de ${r.Colaborador}? O arquivo continua guardado no histórico.`))break;await rhPut('Documentos',{...r,Situação:'Removido','Removido por':rhUser(),'Removido em':new Date().toISOString(),_updated:new Date().toISOString()});rhDocOpen();notify('Documento removido da lista.');break;}
+ }}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('#rh-docs'))return;
+ if(t.id==='rh-doc-from'||t.id==='rh-doc-to'){rhDocS[t.id==='rh-doc-from'?'from':'to']=t.value;rhDocOpen();return;}
+ if(t.id==='rh-doc-all'){document.querySelectorAll('#rh-docs [data-doc-sel]').forEach(c=>{c.checked=t.checked;t.checked?rhDocS.sel.add(c.dataset.docSel):rhDocS.sel.delete(c.dataset.docSel);});}
+ else if(t.dataset.docSel!==undefined){t.checked?rhDocS.sel.add(t.dataset.docSel):rhDocS.sel.delete(t.dataset.docSel);}
+ const z=document.querySelector('#rh-docs [data-rh="docZipSel"]');if(z){z.disabled=!rhDocS.sel.size;z.textContent=`Baixar ZIP dos marcados${rhDocS.sel.size?` (${rhDocS.sel.size})`:''}`;}});
+document.addEventListener('input',e=>{if(e.target.id!=='rh-doc-text')return;clearTimeout(window.rhDocT);window.rhDocT=setTimeout(()=>{rhDocS.text=e.target.value;rhDocOpen();const i=document.getElementById('rh-doc-text');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},300);});
+
+/* ================================ Backups ================================
+   Backup total do RH (todos os registros do RH desta granja) em arquivo BACKUPRH_<GRANJA>_<DD-MM-AAAA>_<HHhMM>.json.
+   Automático: ao clicar no RH dentro do AgroVelyx (e ao abrir /rh direto), antes de abrir o RH.
+   Carregar backup: prévia do que muda, backup de segurança do estado atual e restauração registro a registro. */
+const RH_BACKUP_TYPES=['Colaboradores','Cargos e setores','Escalas','Férias e ausências','Treinamentos','Certificados','ASO','CAT','Ocorrências','Documentos','Ponto importações','Ponto marcações','RH Configuração'];
+const RH_BACKUP_FORMAT='agrovelyx-rh-backup';
+function rhFarmName(){const g=(data.records['Dados da granja']||[])[0]||{};return g['Nome fantasia']||sessionUser?.farmName||'GRANJA';}
+function rhBackupName(ext='json'){const d=new Date(),p=n=>String(n).padStart(2,'0');const farm=String(rhFarmName()).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'')||'GRANJA';
+ return `BACKUPRH_${farm}_${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}_${p(d.getHours())}h${p(d.getMinutes())}.${ext}`;}
+async function rhSha(text){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function rhBackupBuild(kind){const records={};const counts={};for(const t of RH_BACKUP_TYPES){records[t]=(data.records[t]||[]).filter(Boolean);counts[t]=records[t].length;}
+ const body=JSON.stringify(records);return {format:RH_BACKUP_FORMAT,version:1,farm:rhFarmName(),farmId:sessionUser?.farmId||'',createdAt:new Date().toISOString(),createdBy:sessionUser?.username||'',kind,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),sha256:await rhSha(body),records};}
+function rhBackupLog(b,file,useBeacon){const rec={...rhNew(),Tipo:b.kind,Arquivo:file,Registros:b.total,Contagem:b.counts,SHA256:b.sha256,Granja:b.farm};
+ const payload=JSON.stringify({id:rec._id,type:'RH Backups',value:rec});
+ if(useBeacon&&navigator.sendBeacon){navigator.sendBeacon('/api/records',new Blob([payload],{type:'application/json'}));return;}
+ rhPut('RH Backups',rec).catch(()=>{});}
+async function rhBackupDownload(kind='manual',useBeacon=false){const b=await rhBackupBuild(kind);const name=rhBackupName('json');
+ v25Download(new Blob([JSON.stringify(b,null,1)],{type:'application/json'}),name);rhBackupLog(b,name,useBeacon);try{sessionStorage.setItem('rhBackupAt',String(Date.now()));}catch{}return {b,name};}
+async function rhBackupZip(btn){const b=await rhBackupBuild('completo (com anexos)');const keys=new Map();
+ for(const t of RH_BACKUP_TYPES)for(const r of b.records[t]){for(const a of (r.Anexos||[]))if(a?.key)keys.set(a.key,a.name);if(r['Arquivo original'])keys.set(r['Arquivo original'],r.Arquivo||'ponto.txt');}
+ const files=[['backup.json',JSON.stringify(b,null,1)]],fails=[];let n=0;const label=btn.textContent;btn.disabled=true;
+ for(const [key,nm] of keys){btn.textContent=`Baixando anexos ${++n}/${keys.size}...`;try{const r=await fetch(`/api/rh/files?key=${encodeURIComponent(key)}`,{credentials:'same-origin'});if(!r.ok)throw 0;files.push([`anexos/${key.split('/').slice(2).join('/')}`,new Uint8Array(await r.arrayBuffer())]);}catch{fails.push(nm);}}
+ if(fails.length)files.push(['LEIA-ME_anexos_que_falharam.txt',fails.join('\n')]);
+ const name=rhBackupName('zip');v25Download(new Blob([v25Zip(files)],{type:'application/zip'}),name);rhBackupLog(b,name,false);btn.disabled=false;btn.textContent=label;
+ notify(`Backup completo gerado: ${b.total} registro(s) e ${keys.size-fails.length} anexo(s)${fails.length?` · ${fails.length} anexo(s) falharam`:''}.`,!!fails.length);}
+function rhBackupPage(){const logs=rhList('RH Backups').slice().sort((a,b)=>String(b._created).localeCompare(String(a._created))).slice(0,30);const total=RH_BACKUP_TYPES.reduce((a,t)=>a+(data.records[t]||[]).length,0);
+ content.innerHTML=shellHero('Backups','Backup total do RH e restauração. Sempre que o RH é aberto pelo AgroVelyx, o sistema baixa um backup automático antes de abrir.','RH')+
+ `<div class="module-metrics"><div class="module-metric"><small>Registros do RH hoje</small><strong>${total}</strong><span>${RH_BACKUP_TYPES.length} tipos de cadastro</span></div><div class="module-metric"><small>Backup automático</small><strong>Ligado</strong><span>ao abrir o RH</span></div><div class="module-metric"><small>Último backup</small><strong>${logs[0]?esc(new Date(logs[0]._created).toLocaleDateString('pt-BR')):'—'}</strong><span>${logs[0]?esc(new Date(logs[0]._created).toLocaleTimeString('pt-BR').slice(0,5)+' · '+(logs[0].Tipo||'')):'nenhum ainda'}</span></div></div>
+ <section class="panel"><h3>Fazer backup</h3><div class="v231-toolbar"><button type="button" class="primary-button" data-rh="bkDown">Backup total do RH</button><button type="button" class="secondary-button" data-rh="bkZip">Backup completo com anexos (ZIP)</button></div>
+ <p class="muted">O arquivo sai com o nome <b>${esc(rhBackupName('json'))}</b> e vai para a pasta Downloads do computador. Guarde os backups numa pasta separada (ou num pen drive / nuvem).</p></section>
+ <section class="panel"><h3>Carregar backup de RH</h3><div class="v231-toolbar"><button type="button" class="primary-button" data-rh="bkLoad">Carregar backup de RH</button></div>
+ <p class="muted">Aceita o arquivo .json (ou o .zip completo). Antes de gravar, mostra o que vai voltar e baixa um backup de segurança do estado atual. Registros criados depois do backup não são apagados: eles aparecem na prévia.</p></section>
+ <section class="panel"><h3>Histórico de backups</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Quando</th><th>Quem</th><th>Tipo</th><th>Arquivo</th><th>Registros</th></tr></thead><tbody>${logs.map(l=>`<tr><td class="v25-nw">${esc(new Date(l._created).toLocaleString('pt-BR'))}</td><td>${esc(l['Lançado por']||'')}</td><td>${esc(l.Tipo||'')}</td><td>${esc(l.Arquivo||'')}</td><td>${esc(l.Registros??'')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum backup registrado.</td></tr>'}</tbody></table></div></section>`;}
+let rhRestore=null;
+function rhBackupPick(){const i=document.createElement('input');i.type='file';i.accept='.json,.zip';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;try{let text;
+ if(/\.zip$/i.test(f.name)){const get=await v24Unzip(await f.arrayBuffer());text=await get('backup.json');if(!text)throw Error('O ZIP não tem o arquivo backup.json.');}else text=await f.text();
+ const b=JSON.parse(text);if(b.format!==RH_BACKUP_FORMAT||!b.records)throw Error('Este arquivo não é um backup do RH.');
+ const ok=(await rhSha(JSON.stringify(b.records)))===b.sha256;rhRestorePreview(f.name,b,ok);}catch(e){notify('Não foi possível ler o backup: '+e.message,true);}};i.click();}
+function rhRestorePreview(file,b,ok){const rows=[];let changes=0;
+ for(const t of RH_BACKUP_TYPES){const bk=(b.records[t]||[]).filter(r=>r&&r._id);const cur=new Map((data.records[t]||[]).filter(r=>r&&r._id).map(r=>[r._id,r]));let novo=0,alt=0,igual=0;
+  for(const r of bk){const c=cur.get(r._id);if(!c)novo++;else if(JSON.stringify(c)!==JSON.stringify(r))alt++;else igual++;}
+  const depois=[...cur.keys()].filter(id=>!bk.some(r=>r._id===id)).length;changes+=novo+alt;rows.push({t,novo,alt,igual,depois,n:bk.length});}
+ rhRestore={b,rows};const other=b.farmId&&sessionUser?.farmId&&b.farmId!==sessionUser.farmId;
+ rhModal('rh-rest','Carregar backup de RH',`<div class="v231-info-grid"><div><small>Arquivo</small><strong>${esc(file)}</strong></div><div><small>Granja do backup</small><strong>${esc(b.farm)}</strong></div><div><small>Feito em</small><strong>${esc(new Date(b.createdAt).toLocaleString('pt-BR'))} por ${esc(b.createdBy||'')}</strong></div><div><small>Integridade</small><strong>${ok?'✔ arquivo íntegro':'⚠ o conteúdo foi alterado depois do backup'}</strong></div></div>
+ ${other?'<div class="notice">⚠ Este backup é de outra granja. Restaurar aqui vai copiar os registros dela para esta granja.</div>':''}
+ <div class="table-scroll"><table class="data-table"><thead><tr><th>Cadastro</th><th class="v25-num">No backup</th><th class="v25-num">Voltam (apagados/novos)</th><th class="v25-num">Voltam ao estado do backup</th><th class="v25-num">Iguais</th><th class="v25-num">Criados depois (ficam)</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.t)}</td><td class="v25-num">${r.n}</td><td class="v25-num">${r.novo}</td><td class="v25-num">${r.alt}</td><td class="v25-num">${r.igual}</td><td class="v25-num">${r.depois}</td></tr>`).join('')}</tbody></table></div>
+ <p class="muted">Antes de restaurar, o sistema baixa um backup de segurança do estado atual. Serão gravados <b>${changes}</b> registro(s).</p>`,
+ `<button type="button" class="secondary-button" data-v25="close" data-target="rh-rest">Cancelar</button><button type="button" class="primary-button" data-rh="bkRestore" ${changes&&ok!==undefined?'':'disabled'}>Restaurar ${changes} registro(s)</button>`,true);}
+async function rhRestoreRun(btn){if(!rhRestore)return;if(!confirm('Restaurar o backup agora? Um backup de segurança do estado atual será baixado antes.'))return;btn.disabled=true;
+ await rhBackupDownload('segurança (antes de restaurar)');const {b}=rhRestore;const todo=[];
+ for(const t of RH_BACKUP_TYPES){const cur=new Map((data.records[t]||[]).filter(r=>r&&r._id).map(r=>[r._id,r]));for(const r of (b.records[t]||[])){if(!r?._id)continue;const c=cur.get(r._id);if(!c||JSON.stringify(c)!==JSON.stringify(r))todo.push([t,r]);}}
+ const order=t=>t==='Colaboradores'?0:t==='RH Configuração'?1:2;todo.sort((a,c)=>order(a[0])-order(c[0]));
+ const res=await v252Pool(todo,async([t,r])=>{await rhPut(t,{...r,'Restaurado em':new Date().toISOString(),'Restaurado por':rhUser()});},n=>{btn.textContent=`Restaurando ${n}/${todo.length}...`;});
+ rhPut('RH Backups',{...rhNew(),Tipo:'restauração',Arquivo:`restaurado de ${b.createdAt}`,Registros:res.done}).catch(()=>{});
+ rhRestore=null;rhHolCache.clear();rhClose('rh-rest');render();notify(`Restauração concluída: ${res.done} registro(s)${res.fail?` · ${res.fail} com erro (tente carregar de novo)`:''}.`,!!res.fail);}
+RH_PAGES['Backups']=rhBackupPage;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh^="bk"]');if(!b)return;e.stopImmediatePropagation();try{switch(b.dataset.rh){
+ case 'bkDown':{const r=await rhBackupDownload('manual');notify(`Backup baixado: ${r.name} (${r.b.total} registros).`);setTimeout(()=>{if(page==='Backups')render();},800);break;}
+ case 'bkZip':await rhBackupZip(b);break;case 'bkLoad':rhBackupPick();break;case 'bkRestore':await rhRestoreRun(b);break;}}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
+/* Automático: no AgroVelyx, o atalho do RH baixa o backup antes de abrir /rh. Abrindo /rh direto, baixa ao carregar. */
+document.addEventListener('click',async e=>{const a=e.target.closest('.rh-open-link');if(!a)return;e.preventDefault();e.stopImmediatePropagation();
+ try{if(!sessionUser)throw Error('sem sessão');const r=await rhBackupDownload('automático (ao abrir o RH)',true);notify(`Backup automático baixado: ${r.name}. Abrindo o RH...`);}catch(err){if(!confirm('Não foi possível baixar o backup automático ('+(err.message||err)+'). Abrir o RH mesmo assim?'))return;}
+ setTimeout(()=>{location.href='/rh/';},700);},true);
+if(RH_MODE){let rhAutoDone=false;const rhRenderAuto=render;render=function(){rhRenderAuto();if(rhAutoDone||!sessionUser)return;rhAutoDone=true;let at=0;try{at=Number(sessionStorage.getItem('rhBackupAt')||0);}catch{}
+ if(Date.now()-at>5*60*1000)setTimeout(()=>rhBackupDownload('automático (ao abrir o RH)').then(r=>notify(`Backup automático baixado: ${r.name}`)).catch(()=>notify('Não foi possível baixar o backup automático. Faça em Backups.',true)),600);};}
+
+/* ================= Administração › Documentos e conformidade (AgroVelyx) =================
+   Importar documento (PDF/foto, no R2) e, em cada um: Ver, Compartilhar e Excluir (com motivo, fica no histórico). */
+const DOC_CONF='Documentos e conformidade';
+const DOC_CONF_TIPOS=['Licença ambiental','Alvará de funcionamento','AVCB / Bombeiros','Certificado sanitário','Registro no MAPA / Adapar','Outorga de água','Contrato','Laudo técnico','Nota fiscal','GTA','Seguro','Outro'];
+const rhDC={text:'',tipo:'Todos',sit:'Ativos'};
+const rhDCStatus=r=>{if(!r.Validade)return {st:'Sem validade',cls:'muted'};const d=rhDiff(rhT(),r.Validade);return d<0?{st:'Vencido',cls:'bad'}:d<=30?{st:`Vence em ${d} dia(s)`,cls:'warn'}:{st:'Em dia',cls:'ok'};};
+function rhDCPage(){const q=v25N(rhDC.text);const all=rhList(DOC_CONF).filter(Boolean);
+ const list=all.filter(r=>(rhDC.sit==='Excluídos')===(r.Situação==='Excluído')).filter(r=>(rhDC.tipo==='Todos'||r.Tipo===rhDC.tipo)&&(!q||v25N([r['Descrição / código'],r.Tipo,r['Granja / setor'],r['Animal ou lote vinculado'],r.Observações].join(' ')).includes(q))).sort((a,b)=>String(b.Data||'').localeCompare(String(a.Data||'')));
+ const venc=all.filter(r=>r.Situação!=='Excluído'&&['bad','warn'].includes(rhDCStatus(r).cls));
+ content.innerHTML=shellHero(DOC_CONF,'Licenças, alvarás, laudos, contratos e outros documentos da granja. Importe o arquivo e depois veja, compartilhe ou exclua.','Administração')+
+ `<div class="v231-toolbar"><button type="button" class="primary-button" data-dc="new">Importar documento</button><button type="button" class="secondary-button" data-dc="csv">Exportar CSV</button></div>
+ ${venc.length?`<div class="notice">${venc.length} documento(s) vencido(s) ou vencendo em 30 dias: ${venc.slice(0,6).map(r=>esc(r['Descrição / código'])).join(', ')}${venc.length>6?'…':''}</div>`:''}
+ <section class="panel v25-filters"><div class="v24-tabs">${['Ativos','Excluídos'].map(s=>`<button type="button" class="${rhDC.sit===s?'active':''}" data-dc="sit" data-v="${s}">${s}</button>`).join('')}</div>
+ <div class="v25-filter-grid"><label class="field"><span>Tipo</span><select id="dc-tipo"><option>Todos</option>${DOC_CONF_TIPOS.map(t=>`<option ${rhDC.tipo===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="field" style="grid-column:span 3"><span>Buscar</span><input type="search" id="dc-text" value="${esc(rhDC.text)}" placeholder="Descrição, setor, lote..."></label></div></section>
+ <section class="panel"><h3>${list.length} documento(s)</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Descrição / código</th><th>Tipo</th><th>Granja / setor</th><th>Data</th><th>Validade</th><th>Arquivo</th><th>Ações</th></tr></thead><tbody>
+ ${list.map(r=>{const s=rhDCStatus(r);const a=(r.Anexos||[])[0];return `<tr class="${r.Situação==='Excluído'?'v25-canceled':''}"><td><b>${esc(r['Descrição / código']||'')}</b>${r['Animal ou lote vinculado']?`<small class="rh-sub">Lote: ${esc(r['Animal ou lote vinculado'])}</small>`:''}</td><td>${esc(r.Tipo||'')}</td><td>${esc(r['Granja / setor']||'')}</td><td class="v25-nw">${v25BR(r.Data)}</td><td class="v25-nw">${r.Validade?v25BR(r.Validade)+` <span class="rh-st rh-st-${s.cls}">${esc(s.st)}</span>`:'—'}</td><td>${(r.Anexos||[]).map(x=>esc(x.name)).join('<br>')||'—'}</td>
+  <td class="rh-actions">${a?`<button type="button" class="table-action" data-dc="view" data-id="${esc(r._id)}">Ver</button><button type="button" class="table-action v26-wa" data-dc="share" data-id="${esc(r._id)}">Compartilhar</button>`:''}${r.Situação==='Excluído'?`<span class="muted" title="${esc(r['Motivo da exclusão']||'')}">Excluído</span><button type="button" class="table-action" data-dc="restore" data-id="${esc(r._id)}">Restaurar</button>`:`<button type="button" class="table-action" data-dc="edit" data-id="${esc(r._id)}">Editar</button><button type="button" class="table-action" data-dc="del" data-id="${esc(r._id)}">Excluir</button>`}</td></tr>`;}).join('')||`<tr><td colspan="7">${all.length?'Nenhum documento com esses filtros.':'Nenhum documento ainda. Clique em "Importar documento".'}</td></tr>`}</tbody></table></div></section>`;}
+function rhDCForm(id=''){const r=rhList(DOC_CONF).find(x=>x._id===id)||{};
+ rhModal('dc-form',id?'Editar documento':'Importar documento',`<form id="dc-f" class="form-grid" data-id="${esc(id)}">${rhF.text('Descrição / código','Descrição / código',r['Descrição / código'],{req:true,wide:true,ph:'Ex.: Licença de operação IAT nº 1234'})}${rhF.sel('Tipo','Tipo',DOC_CONF_TIPOS,r.Tipo,{req:true})}${rhF.text('Granja / setor','Granja / setor',r['Granja / setor']||sessionUser?.farmName||'')}${rhF.text('Animal ou lote vinculado','Animal ou lote vinculado',r['Animal ou lote vinculado'])}${rhF.date('Data','Data de emissão',r.Data||rhT(),{req:true})}${rhF.date('Validade','Validade (se tiver)',r.Validade)}${rhF.area('Observações','Observações',r.Observações,{rows:2})}
+ ${(r.Anexos||[]).length?`<div class="field v25-wide"><span>Arquivo atual</span>${(r.Anexos||[]).map(a=>esc(a.name)).join(', ')}</div>`:''}<label class="field v25-wide"><span>${id?'Trocar / incluir arquivo':'Arquivo *'} (PDF ou foto, até 10 MB)</span><input type="file" name="__files" multiple accept=".pdf,image/*" ${id?'':'required'}></label></form>`,
+ `<button type="button" class="secondary-button" data-v25="close" data-target="dc-form">Cancelar</button><button type="button" class="primary-button" data-dc="save">${id?'Salvar':'Importar'}</button>`,true);}
+async function rhDCSave(btn){const f=document.getElementById('dc-f');if(!f.reportValidity())return;const id=f.dataset.id,old=rhList(DOC_CONF).find(x=>x._id===id)||{};const v=rhFormVals(f);btn.disabled=true;btn.textContent='Enviando...';
+ try{const files=await rhCollectFiles(f,'conformidade');await rhPut(DOC_CONF,{...old,...v,...rhNew(old),Situação:'Ativo',Anexos:[...(old.Anexos||[]),...files],Histórico:[...(old.Histórico||[]),{em:new Date().toISOString(),por:rhUser(),ação:id?'Alteração':'Importação'}]});rhClose('dc-form');render();notify(id?'Documento salvo.':'Documento importado.');}catch(e){btn.disabled=false;btn.textContent=id?'Salvar':'Importar';notify(e.message,true);}}
+const rhDCUrl=a=>`/api/rh/files?key=${encodeURIComponent(a.key)}`;
+async function rhDCShare(id){const r=rhList(DOC_CONF).find(x=>x._id===id);const a=(r?.Anexos||[])[0];if(!a)return;const txt=`${r['Descrição / código']} (${r.Tipo||'documento'})${r.Validade?` · validade ${v25BR(r.Validade)}`:''}`;
+ try{const res=await fetch(rhDCUrl(a),{credentials:'same-origin'});if(!res.ok)throw Error('não foi possível baixar o arquivo');const blob=await res.blob();const file=new File([blob],a.name,{type:blob.type||a.type||'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:r['Descrição / código'],text:txt});return;}
+  v25Download(blob,a.name);rhWaOpen('',`Segue o documento: ${txt}`);notify('Arquivo baixado. No WhatsApp, escolha o contato e arraste o arquivo para a conversa.');}catch(e){if(e.name!=='AbortError')notify('Não foi possível compartilhar: '+e.message,true);}}
+async function rhDCDel(id){const r=rhList(DOC_CONF).find(x=>x._id===id);if(!r)return;const m=prompt(`Excluir "${r['Descrição / código']}"?\nEle sai da lista (fica em "Excluídos" e pode ser restaurado).\nMotivo:`);if(!m?.trim())return;
+ await rhPut(DOC_CONF,{...r,Situação:'Excluído','Motivo da exclusão':m.trim(),'Excluído por':rhUser(),'Excluído em':new Date().toISOString(),_updated:new Date().toISOString(),Histórico:[...(r.Histórico||[]),{em:new Date().toISOString(),por:rhUser(),ação:'Exclusão',motivo:m.trim()}]});render();notify('Documento excluído (pode ser restaurado em "Excluídos").');}
+if(!RH_MODE){const rhDCRenderBase=renderRecords;renderRecords=function(){if(page===DOC_CONF)return rhDCPage();return rhDCRenderBase();};}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dc]');if(!b)return;e.stopImmediatePropagation();const id=b.dataset.id;try{switch(b.dataset.dc){
+ case 'new':rhDCForm();break;case 'edit':rhDCForm(id);break;case 'save':await rhDCSave(b);break;
+ case 'view':{const r=rhList(DOC_CONF).find(x=>x._id===id);const a=(r?.Anexos||[])[0];if(a)window.open(rhDCUrl(a),'_blank','noopener');break;}
+ case 'share':await rhDCShare(id);break;case 'del':await rhDCDel(id);break;
+ case 'restore':{const r=rhList(DOC_CONF).find(x=>x._id===id);await rhPut(DOC_CONF,{...r,Situação:'Ativo',_updated:new Date().toISOString(),Histórico:[...(r.Histórico||[]),{em:new Date().toISOString(),por:rhUser(),ação:'Restauração'}]});render();notify('Documento restaurado.');break;}
+ case 'sit':rhDC.sit=b.dataset.v;render();break;
+ case 'csv':{const l=rhList(DOC_CONF).filter(r=>r.Situação!=='Excluído');v25Download(v26Csv([['Descrição / código','Tipo','Granja / setor','Animal ou lote','Data','Validade','Situação','Arquivo'],...l.map(r=>[r['Descrição / código']||'',r.Tipo||'',r['Granja / setor']||'',r['Animal ou lote vinculado']||'',v25BR(r.Data),v25BR(r.Validade),rhDCStatus(r).st,(r.Anexos||[]).map(a=>a.name).join(' | ')])]),'Documentos_conformidade.csv');break;}
+ }}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
+document.addEventListener('change',e=>{if(e.target.id==='dc-tipo'){rhDC.tipo=e.target.value;render();}});
+document.addEventListener('input',e=>{if(e.target.id!=='dc-text')return;clearTimeout(window.rhDCT);window.rhDCT=setTimeout(()=>{rhDC.text=e.target.value;render();const i=document.getElementById('dc-text');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},300);});
+
+/* ================= Administração › Backup (sistema inteiro) =================
+   Backup total: BACKUPTOTAL_<GRANJA>_<DD-MM-AAAA>_<HHhMM>.json. Automático ao entrar no sistema (uma vez a cada 30 min por aba).
+   Restaurar: só os cadastros (erp_records); as outras tabelas vão no arquivo como cópia de segurança. */
+const SYS_BK_FORMAT='agrovelyx-backup-total';
+function sysBkName(){return rhBackupName('json').replace(/^BACKUPRH_/,'BACKUPTOTAL_');}
+async function sysBkBuild(kind){let b;try{b=await api('/api/backup/full');}catch(e){/* sem permissão de administrador: backup dos cadastros que este usuário enxerga */
+  const rows=[];for(const [t,l] of Object.entries(data.records))for(const v of l)if(v&&v._id)rows.push({id:v._id,record_type:t,payload_json:JSON.stringify(v)});
+  b={format:SYS_BK_FORMAT,version:1,farmId:sessionUser?.farmId||'',farm:sessionUser?.farmName||'',createdAt:new Date().toISOString(),createdBy:sessionUser?.username||'',counts:{erp_records:rows.length},tables:{erp_records:rows},parcial:'Backup só dos cadastros visíveis para este usuário ('+e.message+').'};}
+ b.kind=kind;b.farm=rhFarmName();b.sha256=await rhSha(JSON.stringify(b.tables));b.total=Object.values(b.counts).reduce((a,c)=>a+c,0);return b;}
+async function sysBkDownload(kind='manual'){const b=await sysBkBuild(kind);const name=sysBkName();v25Download(new Blob([JSON.stringify(b)],{type:'application/json'}),name);
+ rhPut('Backups do sistema',{...rhNew(),Tipo:kind,Arquivo:name,Registros:b.total,Tabelas:b.counts,SHA256:b.sha256,Parcial:b.parcial||''}).catch(()=>{});try{sessionStorage.setItem('agvTotalBackupAt',String(Date.now()));}catch{}return {b,name};}
+function sysBkPage(){const logs=rhList('Backups do sistema').slice().sort((a,b)=>String(b._created).localeCompare(String(a._created))).slice(0,30);const n=Object.values(data.records).reduce((a,l)=>a+l.length,0);const admin=['OWNER','ADMIN'].includes(sessionUser?.role);
+ content.innerHTML=shellHero('Backup','Backup total do sistema e restauração. Ao entrar no sistema, um backup total é baixado automaticamente.','Administração')+
+ `<div class="module-metrics"><div class="module-metric"><small>Cadastros carregados</small><strong>${n}</strong><span>registros desta granja</span></div><div class="module-metric"><small>Backup automático</small><strong>Ligado</strong><span>ao entrar no sistema</span></div><div class="module-metric"><small>Último backup</small><strong>${logs[0]?esc(new Date(logs[0]._created).toLocaleDateString('pt-BR')):'—'}</strong><span>${logs[0]?esc(new Date(logs[0]._created).toLocaleTimeString('pt-BR').slice(0,5)+' · '+(logs[0].Tipo||'')):'nenhum ainda'}</span></div></div>
+ ${admin?'':'<div class="notice">Seu usuário não é administrador: o backup inclui só os cadastros que você enxerga. O backup completo (todas as tabelas) é feito pelo usuário Master/Admin.</div>'}
+ <section class="panel"><h3>Salvar</h3><div class="v231-toolbar"><button type="button" class="primary-button" data-sb="down">Salvar backup total do sistema</button></div><p class="muted">O arquivo sai como <b>${esc(sysBkName())}</b>, na pasta Downloads. Guarde numa pasta separada, pen drive ou nuvem.</p></section>
+ <section class="panel"><h3>Restaurar</h3><div class="v231-toolbar"><button type="button" class="primary-button" data-sb="load">Restaurar sistema</button></div><p class="muted">Escolha o último backup válido (BACKUPTOTAL...json). O sistema confere se o arquivo está íntegro, mostra o que muda e baixa um backup de segurança antes de gravar. Restaura os cadastros; registros criados depois do backup não são apagados.</p>
+ <p class="muted">Rede de segurança extra: o banco D1 da Cloudflare tem o <b>Time Travel</b>, que volta o banco inteiro a qualquer minuto dos últimos dias (painel Cloudflare › D1 › agrovelyx-prod › Time Travel).</p></section>
+ <section class="panel"><h3>Histórico de backups</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Quando</th><th>Quem</th><th>Tipo</th><th>Arquivo</th><th>Registros</th></tr></thead><tbody>${logs.map(l=>`<tr><td class="v25-nw">${esc(new Date(l._created).toLocaleString('pt-BR'))}</td><td>${esc(l['Lançado por']||'')}</td><td>${esc(l.Tipo||'')}${l.Parcial?' <small class="rh-sub">parcial</small>':''}</td><td>${esc(l.Arquivo||'')}</td><td>${esc(l.Registros??'')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum backup registrado.</td></tr>'}</tbody></table></div></section>`;}
+let sysRestore=null;
+function sysBkPick(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;try{const b=JSON.parse(await f.text());if(b.format!==SYS_BK_FORMAT||!b.tables?.erp_records)throw Error('Este arquivo não é um backup total do AgroVelyx.');
+ const ok=(await rhSha(JSON.stringify(b.tables)))===b.sha256;const rows=b.tables.erp_records;const by=new Map();
+ for(const r of rows){let v;try{v=JSON.parse(r.payload_json);}catch{continue;}const cur=(data.records[r.record_type]||[]).find(x=>x._id===(v._id||r.id));const k=r.record_type;const s=by.get(k)||{novo:0,alt:0,igual:0};if(!cur)s.novo++;else if(JSON.stringify(cur)!==JSON.stringify(v))s.alt++;else s.igual++;by.set(k,s);}
+ const changes=[...by.values()].reduce((a,s)=>a+s.novo+s.alt,0);sysRestore={b,ok};const other=b.farmId&&sessionUser?.farmId&&b.farmId!==sessionUser.farmId;
+ rhModal('sb-rest','Restaurar sistema',`<div class="v231-info-grid"><div><small>Arquivo</small><strong>${esc(f.name)}</strong></div><div><small>Granja</small><strong>${esc(b.farm)}</strong></div><div><small>Feito em</small><strong>${esc(new Date(b.createdAt).toLocaleString('pt-BR'))} por ${esc(b.createdBy||'')}</strong></div><div><small>Integridade</small><strong>${ok?'✔ backup válido':'⚠ arquivo alterado: não restaure'}</strong></div></div>
+ ${other?'<div class="notice">⚠ Este backup é de outra granja.</div>':''}${b.parcial?`<div class="notice">${esc(b.parcial)}</div>`:''}
+ <div class="table-scroll v26-scroll"><table class="data-table"><thead><tr><th>Cadastro</th><th class="v25-num">Voltam (apagados/novos)</th><th class="v25-num">Voltam ao estado do backup</th><th class="v25-num">Iguais</th></tr></thead><tbody>${[...by.entries()].sort((a,c)=>a[0].localeCompare(c[0],'pt-BR')).map(([k,s])=>`<tr><td>${esc(k)}</td><td class="v25-num">${s.novo}</td><td class="v25-num">${s.alt}</td><td class="v25-num">${s.igual}</td></tr>`).join('')}</tbody></table></div>
+ <p class="muted">Tabelas guardadas no arquivo só como cópia (restauram pelo Time Travel do D1): ${esc(Object.keys(b.tables).filter(t=>t!=='erp_records').join(', ')||'nenhuma')}.</p>`,
+ `<button type="button" class="secondary-button" data-v25="close" data-target="sb-rest">Cancelar</button><button type="button" class="primary-button" data-sb="run" ${ok&&changes?'':'disabled'}>Restaurar ${changes} registro(s)</button>`,true);}catch(e){notify('Não foi possível ler o backup: '+e.message,true);}};i.click();}
+async function sysBkRun(btn){if(!sysRestore?.ok)return;if(!confirm('Restaurar o sistema com este backup? Um backup de segurança do estado atual será baixado antes.'))return;btn.disabled=true;await sysBkDownload('segurança (antes de restaurar)');
+ const todo=[];for(const r of sysRestore.b.tables.erp_records){let v;try{v=JSON.parse(r.payload_json);}catch{continue;}const id=v._id||r.id;const cur=(data.records[r.record_type]||[]).find(x=>x._id===id);if(!cur||JSON.stringify(cur)!==JSON.stringify(v))todo.push({id,type:r.record_type,v});}
+ const fails=[];const res=await v252Pool(todo,async x=>{try{await api('/api/records',{method:'POST',body:JSON.stringify({id:x.id,type:x.type,value:x.v})});data.records[x.type]??=[];const l=data.records[x.type];const i=l.findIndex(y=>y._id===x.id);if(i>=0)l[i]=x.v;else l.unshift(x.v);}catch(e){fails.push(`${x.type}: ${e.message}`);throw e;}},n=>{btn.textContent=`Restaurando ${n}/${todo.length}...`;});
+ rhPut('Backups do sistema',{...rhNew(),Tipo:'restauração',Arquivo:`restaurado de ${sysRestore.b.createdAt}`,Registros:res.done}).catch(()=>{});sysRestore=null;rhClose('sb-rest');render();
+ notify(`Restauração concluída: ${res.done} registro(s)${res.fail?` · ${res.fail} não puderam voltar (ex.: ${fails[0]})`:''}.`,!!res.fail);}
+if(!RH_MODE){
+ const adm=MENU.find(g=>g[0]==='Administração');if(adm&&!adm[2].includes('Backup'))adm[2].push('Backup');
+ const sysRenderBase=renderRecords;renderRecords=function(){if(page==='Backup')return sysBkPage();return sysRenderBase();};
+ let sysAutoUser='';const sysRenderAuto=render;render=function(...a){const r=sysRenderAuto.apply(this,a);const who=sessionUser?(sessionUser.username+'@'+sessionUser.farmId):'';if(who&&who!==sysAutoUser){sysAutoUser=who;let at=0;try{at=Number(sessionStorage.getItem('agvTotalBackupAt')||0);}catch{}
+  if(Date.now()-at>30*60*1000)sysBkDownload('automático (ao entrar)').then(x=>notify(`Backup automático baixado: ${x.name}`)).catch(e=>notify('Não foi possível fazer o backup automático ao entrar: '+e.message,true));}return r;};
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-sb]');if(!b)return;e.stopImmediatePropagation();try{switch(b.dataset.sb){
+ case 'down':{b.disabled=true;const x=await sysBkDownload('manual');b.disabled=false;notify(`Backup total baixado: ${x.name} (${x.b.total} registros).`);setTimeout(()=>{if(page==='Backup')render();},600);break;}
+ case 'load':sysBkPick();break;case 'run':await sysBkRun(b);break;}}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
