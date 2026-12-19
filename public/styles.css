@@ -210,3 +210,38 @@ button.v24-stat{text-align:left;cursor:pointer;font:inherit;color:inherit}button
 .rh-cd.rh-h-nac{background:#c0392b!important;color:#fff!important;font-weight:700}.rh-cd.rh-h-est{background:#1f4f86!important;color:#fff!important;font-weight:700}.rh-cd.rh-h-mun{background:#1e7a46!important;color:#fff!important;font-weight:700}.rh-cd.rh-h-fac{background:#e0a526!important;color:#fff!important;font-weight:700}
 .rh-cd.rh-off{box-shadow:inset 0 0 0 2px #111;text-decoration:line-through}
 .rh-legend .rh-h-nac{background:#c0392b!important;color:#fff!important}.rh-legend .rh-h-est{background:#1f4f86!important;color:#fff!important}.rh-legend .rh-h-mun{background:#1e7a46!important;color:#fff!important}.rh-legend .rh-h-fac{background:#e0a526!important;color:#fff!important}
+
+/* ===== AGROVELYX 2.7 · Modo offline (tema laranja) e faixa de conexão ===== */
+#agv-netbar{position:fixed;top:0;left:0;right:0;z-index:140;min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:8px 22px;font-size:13.5px;line-height:1.35;color:#fff;box-shadow:0 2px 12px #0003}
+#agv-netbar[hidden]{display:none}
+#agv-netbar strong{letter-spacing:.06em;font-weight:800}
+#agv-netbar em{font-style:normal;font-weight:700;background:#ffffff26;padding:3px 10px;border-radius:20px}
+#agv-netbar button{font:inherit;font-weight:700;font-size:12.5px;border:1px solid #ffffff80;background:#ffffff1f;color:#fff;border-radius:20px;padding:4px 12px;cursor:pointer}
+#agv-netbar.off{background:linear-gradient(90deg,#9a3412,#c2410c 55%,#ea580c)}
+#agv-netbar.sync{background:linear-gradient(90deg,#9a3412,#b45309)}
+#agv-netbar.on{background:linear-gradient(90deg,#14532d,#15803d)}
+#agv-netbar.warn{background:#92400e}
+body.agv-has-bar .shell{padding-top:var(--agv-bar,44px)}
+body.agv-has-bar .sidebar{top:var(--agv-bar,44px);max-height:calc(100vh - var(--agv-bar,44px));min-height:calc(100vh - var(--agv-bar,44px))}
+/* tema laranja inteiro enquanto estiver sem internet */
+body.agv-offline{background:#fdf3ea}
+body.agv-offline .sidebar{background:linear-gradient(160deg,#3b1406,#6b2408 60%,#2a0e04)!important;border-right-color:#c2410c}
+body.agv-offline .nav-main.active,body.agv-offline .nav-sub button.active,body.agv-offline .nav-group.expanded{background:#c2410c!important}
+body.agv-offline .hero{background:linear-gradient(112deg,#6b2408,#c2410c 70%,#f97316)!important}
+body.agv-offline .primary-button{background:linear-gradient(120deg,#fb923c,#c2410c)!important}
+body.agv-offline .go-button{background:#ffedd5;color:#9a3412}
+body.agv-offline .topbar{border-bottom:3px solid #ea580c;background:#fff7ed}
+body.agv-offline .status-dot{background:#ea580c!important;box-shadow:0 0 0 4px #fed7aa}
+body.agv-offline .toast{background:#7c2d12}
+body.agv-offline .offline-tag{background:#ffedd5;color:#9a3412;font-weight:700}
+body.agv-offline .agv-logo,body.agv-offline .side-product img{filter:hue-rotate(-95deg) saturate(1.4)}
+/* lista de recusados */
+#agv-rejected{position:fixed;inset:0;z-index:150;background:#0008;display:grid;place-items:center;padding:16px}
+#agv-rejected .agv-rej-card{background:#fff;border-radius:14px;max-width:920px;width:100%;padding:22px;box-shadow:0 20px 60px #0005}
+#agv-rejected h3{margin:0 0 6px;color:#7c2d12}#agv-rejected p{margin:0 0 14px;color:#555;font-size:14px}
+#agv-rejected .agv-rej-scroll{max-height:55vh;overflow:auto}
+#agv-rejected table{width:100%;border-collapse:collapse;font-size:13px}#agv-rejected th,#agv-rejected td{padding:8px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+#agv-rejected .agv-rej-foot{text-align:right;margin-top:14px}
+#agv-rejected button{font:inherit;border:1px solid #ddd;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+@media(max-width:800px){#agv-netbar{padding:7px 12px;font-size:12.5px;gap:6px 10px}#agv-netbar.off span{display:none}#agv-netbar button{padding:3px 10px;font-size:12px}}
+@supports(padding:env(safe-area-inset-top)){#agv-netbar{padding-top:calc(8px + env(safe-area-inset-top))}}
