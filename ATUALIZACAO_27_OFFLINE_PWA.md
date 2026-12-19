@@ -60,5 +60,29 @@ Agora aceita a relação de colaboradores do jeito que sai da folha:
 - Coluna única **"FUNÇÃO - SETOR"** é separada em Cargo e Setor. O setor é padronizado (CRECHE → Creche, GESTACAO → Gestação, FABRICA DE RAÇÃO/RACAO → Fábrica de ração…), usando a grafia que já existir no sistema.
 - Quem já existe é encontrado pela **matrícula** e, se não tiver, pelo nome. Reimportar a mesma planilha não duplica nada e **corrige** quem foi importado antes com cargo e setor juntos.
 - Se a matrícula da planilha já pertencer a **outra pessoa** no sistema, a linha aparece como **Conflito** e não é importada.
+- Gerente sem setor na folha entra no setor **Gerência**.
 - Só a **primeira aba** do Excel é lida. Importe cada granja logado nela.
 - Arquivo alterado: `public/v26.js`.
+
+---
+
+# 2.7.1 · RH: busca de colaborador e advertência de ponto
+- Campo **"Buscar colaborador"** em todos os formulários do RH que pedem colaborador (ocorrências, férias e ausências, ASO, CAT, treinamentos). Busca por nome, matrícula ou setor; com um resultado só, ele já fica selecionado; Enter escolhe o primeiro.
+- Novo tipo de ocorrência: **"Advertência — ausência do registro de ponto"**, que preenche a descrição com um texto padrão (dá para editar).
+- `sw.js`: com internet, o app sempre carrega a versão mais nova dos arquivos (antes podia precisar recarregar duas vezes).
+- **Advertências e suspensões nos Documentos do colaborador** (Colaboradores → Ver documentos), na aba "Advertência / suspensão", mesmo sem anexo. Cada uma vem com o **termo pronto** (Abrir → "Imprimir / salvar em PDF"): dados do colaborador, fato, local e data, e linhas de assinatura do colaborador, do empregador e de duas testemunhas (para o caso de recusa). A via assinada, anexada na ocorrência, aparece junto como "via assinada" e entra no ZIP.
+- **Relógio de ponto** virou menu com dois itens: **Integração do relógio** (guia para tirar o AFD do Control iD / SmartPonto e importar) e **Pontos não batidos**.
+- O AFD agora também lê o **cadastro de pessoas do relógio** (nome + CPF/PIS). Quem não tem CPF no AgroVelyx é ligado pelo nome e o CPF é gravado no cadastro ao confirmar.
+- **Pontos não batidos**: cruza a escala de cada dia com as marcações (últimos 7, 15 ou 30 dias, sem contar hoje): dia de trabalho sem nenhuma marcação, só 1 marcação, número ímpar ou intervalo não marcado. Botões Ajuste / Falta / Advertência abrem a ocorrência já preenchida; com ocorrência lançada no dia, a linha conta como tratada.
+- **Painel do RH**: novo quadro "Pontos não batidos"; "Colaboradores ativos" não conta mais os afastados (mostra quantos são) e "Ausentes hoje" passa a incluí-los.
+- **Cartão ponto** (Relógio de ponto → Cartão ponto): busca o funcionário por nome ou matrícula, escolhe o mês e mostra dia a dia escala, marcações, trabalhado, previsto, extra 50% (dia normal), extra 100% (folga/feriado), atraso/falta e observações, com totais. Tolerância de 10 min/dia (CLT art. 58 §1º). Botão **Imprimir cartão ponto** com linha de assinatura.
+- **Acertar ponto**: em cada dia, "Acertar" permite incluir marcações esquecidas e desconsiderar marcações erradas, com motivo obrigatório. O AFD original não é alterado; o acerto fica registrado à parte (quem, quando, motivo) e aparece como "ponto acertado".
+- **Fechamento**: resumo do período de todos os funcionários (dias, horas, extras, atrasos, faltas, marcações ímpares), dia de início do período configurável (ex.: 21 a 20), **Fechar período** (bloqueia acertos; reabrir exige motivo), planilha CSV para a folha e impressão de todos os cartões.
+- Dias sem arquivo do relógio importado não contam como falta.
+- **Regras do fechamento** na tela Fechamento: dia de início do período, tolerância diária (minutos) e tipo de trabalho noturno (Rural — pecuária 20h–4h 25%, padrão; Rural — agricultura 21h–5h 25%; Urbano 22h–5h 20% com hora reduzida). Hora extra paga, sem banco de horas.
+- **Horas noturnas** calculadas no cartão ponto, no fechamento e na planilha.
+- **Turno que vira a noite** (ex.: guarda 19:00–07:00): a saída da manhã seguinte conta no dia da entrada (aparece com ⁺¹); no acerto, a saída esquecida vai sozinha para o dia seguinte.
+- **Escala 12x36** (Escalas → Definir escala → 12x36): trabalha um dia e folga o outro a partir da data de início. Arquivo alterado: `public/v26.js`.
+- Dia com marcação ímpar não calcula horas até o ponto ser acertado.
+- **Chefia por setor** (Organograma detalhado → "Definir chefia por setor"): escolhe o gerente e o chefe de cada setor (já sugere encarregados, líderes e supervisores pelo cargo); todos do setor passam a responder ao chefe e os chefes ao gerente. Setor sem chefe responde direto ao gerente. Ao editar alguém sem superior, o organograma já sugere a chefia do setor.
+- Arquivos alterados: `public/rh.js`, `public/v26.js`, `public/styles.css` e `public/sw.js`.

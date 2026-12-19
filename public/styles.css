@@ -245,3 +245,8 @@ body.agv-offline .agv-logo,body.agv-offline .side-product img{filter:hue-rotate(
 #agv-rejected button{font:inherit;border:1px solid #ddd;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
 @media(max-width:800px){#agv-netbar{padding:7px 12px;font-size:12.5px;gap:6px 10px}#agv-netbar.off span{display:none}#agv-netbar button{padding:3px 10px;font-size:12px}}
 @supports(padding:env(safe-area-inset-top)){#agv-netbar{padding-top:calc(8px + env(safe-area-inset-top))}}
+
+/* 2.7.1 cartão ponto */
+.rh-cp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.rh-cp-head h3{margin:0}
+.rh-cp tr.rh-cp-bad td{background:#fff4f2}.rh-cp tr.rh-cp-off td{background:#f6f7f6;color:#667}
+.rh-cp tfoot th{background:#eef5ef}

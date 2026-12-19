@@ -1,7 +1,7 @@
 /* AGROVELYX 2.7 · Service worker
    Guarda só os arquivos do app (telas, estilos, ícones). Dados da granja NÃO passam por aqui:
    ficam no offline.js, criptografados. Chamadas /api/ nunca são guardadas pelo service worker. */
-const CACHE='agrovelyx-v270-20261219';
+const CACHE='agrovelyx-v271-20261219';
 const CORE=['/','/rh','/styles.css','/offline.js','/app.js','/upgrade.js','/v23.js','/v231.js','/v24.js','/v25.js','/v252.js','/v26.js','/rh.js',
  '/manifest.webmanifest','/icons/apple-touch-icon.png','/icons/icon-192.png','/icons/icon-512.png','/icons/icon-maskable-512.png','/icons/favicon-32.png',
  '/agrovelyx-brand-login.png','/agrovelyx-logo.png','/stratechne-st.png','/login-pig-background.png'];
@@ -17,9 +17,7 @@ self.addEventListener('fetch',e=>{
       .catch(()=>caches.match(page).then(r=>r||caches.match('/'))));
     return;
   }
-  /* arquivos do app: responde do cache na hora e atualiza em segundo plano */
-  e.respondWith(caches.match(u.pathname).then(hit=>{
-    const net=fetch(req).then(r=>{if(r.ok&&/\.(js|css|png|webmanifest)$/.test(u.pathname)){const c=r.clone();caches.open(CACHE).then(x=>x.put(u.pathname,c));}return r;}).catch(()=>hit||Response.error());
-    return hit||net;
-  }));
+  /* arquivos do app: com internet, sempre a versão mais nova (e guarda cópia); sem internet, a cópia guardada */
+  e.respondWith(fetch(req).then(r=>{if(r.ok&&/\.(js|css|png|webmanifest)$/.test(u.pathname)){const c=r.clone();caches.open(CACHE).then(x=>x.put(u.pathname,c));}return r;})
+    .catch(()=>caches.match(u.pathname).then(hit=>hit||Response.error())));
 });

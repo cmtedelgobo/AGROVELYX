@@ -62,9 +62,10 @@ const v26Same=(r,emp)=>r['Colaborador ID']?r['Colaborador ID']===emp._id:v25N(r.
 const v26First=n=>String(n||'').trim().split(/\s+/)[0]||'';
 function v26PatternAt(emp,iso){let best=null;for(const p of v26Patterns()){if(!v26Same(p,emp))continue;if(p.Início&&p.Início>iso)continue;if(p.Término&&p.Término<iso)continue;if(!best||String(p.Início||'')>String(best.Início||''))best=p;}return best;}
 function v26CurrentPattern(emp){const t=v25Today();return v26PatternAt(emp,t)||v26Patterns().filter(p=>v26Same(p,emp)&&(!p.Término||p.Término>=t)).sort((a,b)=>String(a.Início).localeCompare(String(b.Início)))[0]||null;}
-function v26OffDays(p,iso){const base=(p.Folgas||[]).map(Number);if(p.Modo!=='Rodízio')return base;
+function v26OffDays(p,iso){if(p.Modo==='12x36'){const n=Math.round((v26D(iso)-v26D(p.Início||iso))/864e5);return ((n%2)+2)%2===1?[v26Dow(iso)]:[];}
+ const base=(p.Folgas||[]).map(Number);if(p.Modo!=='Rodízio')return base;
  const w=Math.round((v26D(v26Mon(iso))-v26D(v26Mon(p.Início||iso)))/(7*864e5));return base.map(d=>(((d+w)%7)+7)%7);}
-const v26FolgaTxt=p=>{const f=(p.Folgas||[]).map(Number);const n=f.map(d=>V26_DOW[d]).join(' e ');return p.Modo==='Rodízio'?`Rodízio (começa em ${n}, anda 1 dia por semana)`:`Fixas: ${n}`;};
+const v26FolgaTxt=p=>{if(p.Modo==='12x36')return '12x36 (trabalha um dia, folga o outro)';const f=(p.Folgas||[]).map(Number);const n=f.map(d=>V26_DOW[d]).join(' e ');return p.Modo==='Rodízio'?`Rodízio (começa em ${n}, anda 1 dia por semana)`:`Fixas: ${n}`;};
 /* Situação do colaborador em um dia: ausência > ajuste do dia > escala cadastrada */
 function v26Day(emp,iso){
  for(const a of (data.records['Férias e ausências']||[])){if(a.Situação==='Rejeitada'||!a['Data inicial'])continue;if(!v26Same(a,emp))continue;if(a['Data inicial']<=iso&&(a['Data final']||a['Data inicial'])>=iso)return {kind:'aus',label:a.Tipo||'Ausência',min:0};}
@@ -232,6 +233,7 @@ function v26PatternForm(id='',empId=''){const p=v26Patterns(true).find(x=>x._id=
   <fieldset class="v25-wide v26-mode"><legend>Folgas (5x2: duas por semana)</legend>
    <label><input type="radio" name="Modo" value="Fixa" ${p.Modo!=='Rodízio'?'checked':''}> Fixas — sempre nos mesmos dias</label>
    <label><input type="radio" name="Modo" value="Rodízio" ${p.Modo==='Rodízio'?'checked':''}> Rodízio — a cada semana as folgas andam 1 dia (na semana do início ficam nos dias abaixo)</label>
+   <label><input type="radio" name="Modo" value="12x36" ${p.Modo==='12x36'?'checked':''}> 12x36 — trabalha um dia e folga o outro, a partir da data de Início (guardas). Os dias de folga abaixo são ignorados. Turno da noite: Entrada 19:00 e Saída 07:00.</label>
    <div class="v26-two"><label class="field"><span>1ª folga</span>${v26DowSel('f1',f[0])}</label><label class="field"><span>2ª folga</span>${v26DowSel('f2',f[1])}</label></div></fieldset>
   <label class="field v25-wide"><span>Observações</span><textarea name="Observações" rows="2" maxlength="500">${esc(p.Observações||'')}</textarea></label>
   <div class="v25-wide" id="v26-pat-preview"></div></form>`,
@@ -355,7 +357,7 @@ function v26PickImport(){const i=document.createElement('input');i.type='file';i
 /* 2.7: importador de colaboradores aceita a relação da folha (Senior e similares):
    Matrícula/Cadastro, Situação, coluna única "FUNÇÃO - SETOR" e coluna Empresa/Granja.
    Acha quem já existe pela matrícula e, se não tiver, pelo nome. Lê a primeira aba do Excel. */
-const V26_SETORES={CRECHE:'Creche',MATERNIDADE:'Maternidade',GESTACAO:'Gestação',TERMINACAO:'Terminação','FABRICA DE RACAO':'Fábrica de ração',FABRICA:'Fábrica de ração',MANUTENCAO:'Manutenção',ESCRITORIO:'Escritório',ADMINISTRACAO:'Administração',COPA:'Copa',JARDINAGEM:'Jardinagem',REPRODUCAO:'Reprodução',SANIDADE:'Sanidade','PRE-CRECHE':'Pré-creche',RECRIA:'Recria',CRESCIMENTO:'Crescimento',PORTARIA:'Portaria',LIMPEZA:'Limpeza',COZINHA:'Cozinha',REFEITORIO:'Refeitório'};
+const V26_SETORES={GERENCIA:'Gerência',CRECHE:'Creche',MATERNIDADE:'Maternidade',GESTACAO:'Gestação',TERMINACAO:'Terminação','FABRICA DE RACAO':'Fábrica de ração',FABRICA:'Fábrica de ração',MANUTENCAO:'Manutenção',ESCRITORIO:'Escritório',ADMINISTRACAO:'Administração',COPA:'Copa',JARDINAGEM:'Jardinagem',REPRODUCAO:'Reprodução',SANIDADE:'Sanidade','PRE-CRECHE':'Pré-creche',RECRIA:'Recria',CRESCIMENTO:'Crescimento',PORTARIA:'Portaria',LIMPEZA:'Limpeza',COZINHA:'Cozinha',REFEITORIO:'Refeitório'};
 function v26Title(t){return String(t||'').toLowerCase().replace(/(^|[\s/(-])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase());}
 function v26Setor(raw){const t=String(raw||'').trim();if(!t)return '';const k=v25N(t);
  const known=[...(data.records['Cargos e setores']||[]).map(x=>x.Setor),...(data.records['Colaboradores']||[]).map(x=>x['Setor principal'])].filter(Boolean);
@@ -383,6 +385,7 @@ function v26ParseImport(raw,name){raw=(raw||[]).map(r=>(r||[]).map(c=>typeof c==
  for(const r of raw.slice(h+1)){const g=i=>i>=0?(r[i]||'').trim():'';const nome=v26Nome(g(C.nome));if(!nome)continue;const key=v25N(nome);
   let cargo=g(C.cargo),setor=g(C.setor);
   if(combo>=0){const t=g(combo),p=t.lastIndexOf(' - ');if(p>0){cargo=t.slice(0,p).trim();setor=t.slice(p+3).trim();}else cargo=t;}
+  if(!setor&&/GERENTE|GERENCIA/.test(v25N(cargo)))setor='Gerência';
   const mat=g(C.mat).replace(/\.0+$/,''),si=v26Situacao(g(C.sit));
   const v={'Nome completo':nome,Matrícula:mat,Cargo:v26Cargo(cargo),'Setor principal':v26Setor(setor),Telefone:g(C.tel),Situação:si.sit};
   if(si.sit&&si.sit!=='Ativo')v['Situação na folha']=si.orig;
