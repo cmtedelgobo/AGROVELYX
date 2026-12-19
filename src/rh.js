@@ -6,12 +6,13 @@
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:JSON_HEADERS});
 const fail=(m,s=400)=>json({error:m},s);
-export const RH_TYPES=new Set(['RH Backups','Documentos','ASO','CAT','Ocorrências','Certificados','Ponto importações','Ponto marcações','RH Configuração']);
+export const RH_TYPES=new Set(['RH Backups','Documentos','ASO','CAT','Ocorrências','Certificados','Ponto importações','Ponto marcações','RH Configuração','Ponto ajustes','Ponto fechamentos','Ponto relógios','Envios contabilidade','Admissões','Desligamentos']);
 
 export const MATRICULA_START=101020;
 export function nextMatricula(max){let n=Math.max(MATRICULA_START-2,Number(max)||0);if(n%2)n++;do{n+=2;}while(String(n).includes('13'));if(n>999998)throw Error('Faixa de matrículas esgotada.');return n;}
 
-export async function handleRH(req,env,u,url,can){const db=env.DB;
+export async function handleRH(req,env,u,url,can,tools={}){const db=env.DB;
+ if(url.pathname.startsWith('/api/rh/admissao/'))return await rhAdmissaoRH(req,env,u,url,can,tools);
  if(url.pathname==='/api/rh/next-matricula'&&req.method==='GET'){
   if(!await can(db,u,'Colaboradores','write'))return fail('Não autorizado.',403);
   const r=await db.prepare("SELECT MAX(CAST(json_extract(payload_json,'$.Matrícula') AS INTEGER)) AS m FROM erp_records WHERE organization_id=? AND record_type='Colaboradores' AND json_extract(payload_json,'$.Matrícula') GLOB '[1-9][0-9][0-9][0-9][0-9][0-9]'").bind(u.organization_id).first();
@@ -133,3 +134,75 @@ export async function handleBackup(req,env,u){if(!['OWNER','ADMIN'].includes(u.r
  for(const {name,sql} of t.results){if(BACKUP_SKIP.has(name)||!/\bfarm_id\b/i.test(sql||''))continue;const safe=name.replace(/[^A-Za-z0-9_]/g,'');if(safe!==name)continue;
   const rows=await db.prepare(`SELECT * FROM "${safe}" WHERE farm_id=? LIMIT 100000`).bind(u.farm_id).all();tables[name]=rows.results;counts[name]=rows.results.length;}
  return json({format:'agrovelyx-backup-total',version:1,farmId:u.farm_id,farm:u.farm_name,createdAt:new Date().toISOString(),createdBy:u.username,counts,tables});}
+
+/* ===================== 2.7.1 · Admissão digital =====================
+   O RH cadastra nome, telefone e CPF; o sistema cria um acesso restrito para o novo funcionário
+   (usuário primeiro.ultimo, senha = CPF). Esse acesso só enxerga a própria admissão e só envia documentos.
+   O acesso é desativado quando a admissão é concluída ou cancelada, e vence em 30 dias. */
+export const ADM_DOCS=[
+ ['rg_frente','RG ou CNH — frente',1,'img'],['rg_verso','RG ou CNH — verso',1,'img'],['cpf','CPF (se não estiver no RG/CNH)',0,'img'],
+ ['comprovante_residencia','Comprovante de residência (últimos 3 meses)',1,'img'],['ctps','Carteira de trabalho digital (PDF ou print da tela)',1,'pdf'],
+ ['titulo_eleitor','Título de eleitor',0,'img'],['reservista','Certificado de reservista (homens)',0,'img'],['certidao','Certidão de nascimento ou casamento',1,'img'],
+ ['escolaridade','Comprovante de escolaridade',0,'img'],['pis','PIS / NIS (se tiver)',0,'img'],['foto','Foto do rosto (fundo claro, sem boné e sem óculos escuros)',1,'selfie'],
+ ['banco','Dados bancários ou chave PIX (print ou foto do cartão)',1,'img'],['dependentes','Certidão de nascimento dos filhos menores de 14 anos e CPF dos dependentes',0,'img'],
+ ['vacina','Caderneta de vacinação dos filhos menores de 7 anos',0,'img']];
+const ADM_OPEN=['Aguardando documentos','Documentos enviados','Em conferência','Pendências'];
+const cpfOk=c=>{c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)\1+$/.test(c))return false;const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=Number(c[i])*(n+1-i);const r=(s*10)%11;return r===10?0:r;};return dv(9)===Number(c[9])&&dv(10)===Number(c[10]);};
+const slugName=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+async function admRec(db,u,id){const r=await db.prepare("SELECT id,payload_json FROM erp_records WHERE id=? AND organization_id=? AND farm_id=? AND record_type='Admissões'").bind(id,u.organization_id,u.farm_id).first();if(!r)return null;try{return JSON.parse(r.payload_json)}catch{return null}}
+async function admSave(db,u,rec,action){rec._updated=new Date().toISOString();await db.prepare("UPDATE erp_records SET payload_json=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND organization_id=? AND farm_id=? AND record_type='Admissões'").bind(JSON.stringify(rec),u.user_id,rec._id,u.organization_id,u.farm_id).run();
+ await db.prepare('INSERT INTO audit_logs(id,organization_id,farm_id,user_id,action_type,module_name,entity_type,entity_id,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),u.organization_id,u.farm_id,u.user_id,action,'RH','admissao',rec._id,new Date().toISOString()).run();}
+function admStatus(rec){if(!ADM_OPEN.includes(rec.Situação))return rec.Situação;const d=rec.Documentos||{};const req=ADM_DOCS.filter(x=>x[2]);
+ if(Object.values(d).some(x=>x.status==='Refazer'))return 'Pendências';if(req.every(([k])=>d[k]&&d[k].status==='Aprovado'))return 'Em conferência';if(req.every(([k])=>d[k]))return 'Documentos enviados';return 'Aguardando documentos';}
+async function admStore(env,u,rec,doc,req,url,who){const type=(req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+ if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(type))return {error:'Envie foto (JPG/PNG) ou PDF.'};
+ const buf=await req.arrayBuffer();if(!buf.byteLength)return {error:'Arquivo vazio.'};if(buf.byteLength>10*1024*1024)return {error:'Arquivo maior que 10 MB.'};
+ const name=(url.searchParams.get('name')||doc).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80);
+ const key=`${u.organization_id}/${u.farm_id}/admissao/${rec._id}/${doc}-${Date.now()}-${name}`;
+ await env.FILES.put(key,buf,{httpMetadata:{contentType:type},customMetadata:{user:u.username,name}});
+ const q=(url.searchParams.get('q')||'').slice(0,200);rec.Documentos=rec.Documentos||{};const prev=rec.Documentos[doc];
+ rec.Documentos[doc]={key,name,size:buf.byteLength,type,em:new Date().toISOString(),por:who,status:'Enviado',...(q?{alerta:q}:{}),anteriores:[...(prev?.anteriores||[]),...(prev?[{key:prev.key,em:prev.em,status:prev.status,motivo:prev.motivo||''}]:[])].slice(-5)};
+ rec.Situação=admStatus(rec);return {ok:true};}
+export async function candidateOf(db,u){if(u.role!=='OPERATOR')return null;
+ const r=await db.prepare("SELECT payload_json FROM erp_records WHERE organization_id=? AND record_type='Admissões' AND json_extract(payload_json,'$.\"Usuário ID\"')=? LIMIT 1").bind(u.organization_id,u.user_id).first();
+ if(!r)return null;try{return JSON.parse(r.payload_json)}catch{return {}}}
+export async function handleAdmissao(req,env,u,url,cand){const db=env.DB;
+ if(!ADM_OPEN.includes(cand.Situação)||(cand['Acesso válido até']&&cand['Acesso válido até']<new Date().toISOString().slice(0,10)))return fail('Seu acesso de admissão foi encerrado. Fale com o RH da granja.',403);
+ if(url.pathname==='/api/admissao/me'&&req.method==='GET'){const d=cand.Documentos||{};
+  return json({admissao:{Nome:cand.Nome,Situação:cand.Situação,Granja:u.farm_name,'Mensagem do RH':cand['Mensagem do RH']||'',docs:ADM_DOCS.map(([k,n,obr,kind])=>({k,n,obr:!!obr,kind,status:d[k]?.status||'Falta',motivo:d[k]?.motivo||'',em:d[k]?.em||'',name:d[k]?.name||''}))}});}
+ if(url.pathname==='/api/admissao/upload'&&req.method==='POST'){if(!env.FILES)return fail('Armazenamento de arquivos ainda não foi ligado. Avise o RH.',503);
+  const doc=url.searchParams.get('doc')||'';if(!ADM_DOCS.some(x=>x[0]===doc))return fail('Documento inválido.');const rec=await admRec(db,u,cand._id);if(!rec)return fail('Admissão não encontrada.',404);
+  if(rec.Documentos?.[doc]?.status==='Aprovado')return fail('Este documento já foi aprovado pelo RH.');
+  const r=await admStore(env,u,rec,doc,req,url,'funcionário');if(r.error)return fail(r.error);await admSave(db,u,rec,'UPLOAD');return json({ok:true,situacao:rec.Situação});}
+ return fail('Endpoint não encontrado.',404);}
+async function rhAdmissaoRH(req,env,u,url,can,tools){const db=env.DB;if(!await can(db,u,'Colaboradores','write'))return fail('Não autorizado.',403);
+ const b=req.method==='POST'&&(req.headers.get('content-type')||'').includes('json')?await req.json().catch(()=>({})):{};
+ if(url.pathname==='/api/rh/admissao/criar'&&req.method==='POST'){
+  const nome=String(b.nome||'').trim().replace(/\s+/g,' ').slice(0,150),fone=String(b.telefone||'').replace(/\D/g,'').slice(0,13),cpf=String(b.cpf||'').replace(/\D/g,'');
+  if(nome.split(' ').length<2)return fail('Informe o nome completo.');if(!cpfOk(cpf))return fail('CPF inválido.');if(fone.length<10)return fail('Informe o telefone com DDD.');
+  const dupe=await db.prepare("SELECT id FROM erp_records WHERE organization_id=? AND record_type IN ('Admissões','Colaboradores') AND json_extract(payload_json,'$.CPF')=? AND json_extract(payload_json,'$.\"Situação\"') NOT IN ('Cancelada','Desligado') LIMIT 1").bind(u.organization_id,cpf).first();
+  if(dupe)return fail('Já existe uma admissão ou colaborador ativo com este CPF.',409);
+  const parts=slugName(nome);let base=`${parts[0]}.${parts[parts.length-1]}`.slice(0,90),username=base,n=1;
+  while(await db.prepare('SELECT id FROM app_users WHERE username=?').bind(username).first()){n++;username=base+n;}
+  const uid=crypto.randomUUID(),id=crypto.randomUUID(),now=new Date().toISOString(),ate=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
+  await db.prepare('INSERT INTO app_users(id,organization_id,display_name,email,username,password_hash,role,active) VALUES(?,?,?,?,?,?,?,1)').bind(uid,u.organization_id,nome,`${uid}@users.agrovelyx.invalid`,username,await tools.passwordHash(cpf),'OPERATOR').run();
+  await db.prepare('INSERT INTO user_farm_access(id,organization_id,user_id,farm_id,access_level,active) VALUES(?,?,?,?,?,1)').bind(crypto.randomUUID(),u.organization_id,uid,u.farm_id,'OPERATOR').run();
+  const rec={_id:id,_created:now,_updated:now,Nome:nome,Telefone:fone,CPF:cpf,Usuário:username,'Usuário ID':uid,Situação:'Aguardando documentos','Acesso válido até':ate,Documentos:{},'Criado por':u.display_name||u.username};
+  await db.prepare('INSERT INTO erp_records(id,organization_id,farm_id,record_type,payload_json,created_by,updated_by) VALUES(?,?,?,?,?,?,?)').bind(id,u.organization_id,u.farm_id,'Admissões',JSON.stringify(rec),u.user_id,u.user_id).run();
+  await db.prepare('INSERT INTO audit_logs(id,organization_id,farm_id,user_id,action_type,module_name,entity_type,entity_id,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),u.organization_id,u.farm_id,u.user_id,'CREATE','RH','admissao',id,now).run();
+  return json({ok:true,record:rec,usuario:username});}
+ const rec=await admRec(db,u,String(url.searchParams.get('id')||b.id||''));if(!rec)return fail('Admissão não encontrada.',404);
+ if(url.pathname==='/api/rh/admissao/upload'&&req.method==='POST'){if(!env.FILES)return fail('Armazenamento de arquivos (R2) ainda não foi ligado.',503);const doc=url.searchParams.get('doc')||'';if(!ADM_DOCS.some(x=>x[0]===doc))return fail('Documento inválido.');
+  const r=await admStore(env,u,rec,doc,req,url,'RH ('+(u.display_name||u.username)+')');if(r.error)return fail(r.error);await admSave(db,u,rec,'UPLOAD');return json({ok:true,record:rec});}
+ if(url.pathname==='/api/rh/admissao/doc'&&req.method==='POST'){const d=rec.Documentos?.[b.doc];if(!d)return fail('Documento ainda não enviado.');if(!['Aprovado','Refazer'].includes(b.status))return fail('Situação inválida.');
+  if(b.status==='Refazer'&&!String(b.motivo||'').trim())return fail('Diga o que precisa ser refeito.');d.status=b.status;d.motivo=b.status==='Refazer'?String(b.motivo).trim().slice(0,300):'';d.conferido=new Date().toISOString();d.conferidoPor=u.display_name||u.username;
+  rec.Situação=admStatus(rec);await admSave(db,u,rec,'REVIEW');return json({ok:true,record:rec});}
+ if(url.pathname==='/api/rh/admissao/mensagem'&&req.method==='POST'){rec['Mensagem do RH']=String(b.mensagem||'').slice(0,500);await admSave(db,u,rec,'UPDATE');return json({ok:true,record:rec});}
+ if(url.pathname==='/api/rh/admissao/encerrar'&&req.method==='POST'){if(!['Concluída','Cancelada'].includes(b.situacao))return fail('Situação inválida.');
+  rec.Situação=b.situacao;rec['Encerrada em']=new Date().toISOString();rec['Encerrada por']=u.display_name||u.username;if(b.colaboradorId)rec['Colaborador ID']=String(b.colaboradorId).slice(0,100);if(b.motivo)rec['Motivo do cancelamento']=String(b.motivo).slice(0,300);
+  await db.prepare('UPDATE app_users SET active=0 WHERE id=? AND organization_id=?').bind(rec['Usuário ID'],u.organization_id).run();
+  await db.prepare('UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND revoked_at IS NULL').bind(rec['Usuário ID']).run();
+  await admSave(db,u,rec,'CLOSE');return json({ok:true,record:rec});}
+ if(url.pathname==='/api/rh/admissao/reenviar'&&req.method==='POST'){await db.prepare('UPDATE app_users SET active=1,password_hash=? WHERE id=? AND organization_id=?').bind(await tools.passwordHash(rec.CPF),rec['Usuário ID'],u.organization_id).run();
+  rec['Acesso válido até']=new Date(Date.now()+30*864e5).toISOString().slice(0,10);if(!ADM_OPEN.includes(rec.Situação))rec.Situação=admStatus({...rec,Situação:'Aguardando documentos'});await admSave(db,u,rec,'UPDATE');return json({ok:true,record:rec});}
+ return fail('Endpoint não encontrado.',404);}
