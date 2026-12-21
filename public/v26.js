@@ -2,14 +2,14 @@
    Submenu "Escalas" no RH com:
    - Escala da semana: lista por setor, filtro por semana, setor e colaborador, Excel/CSV,
      "Ver escalas" (próximos 60 dias ou até o fim da escala) e envio pelo WhatsApp.
-   - Escalas cadastradas: escala de cada colaborador (horário, almoço, folgas fixas ou em rodízio) e ajustes por dia.
+   - Configurador de escala: escala de cada colaborador (horário, almoço, folgas fixas ou em rodízio) e ajustes por dia.
    - Configurações de mensagens: modelo do texto do WhatsApp e o aviso IMPORTANTE.
    - Relatório de escalas: dias trabalhados, folgas, ausências e horas previstas por período (fechamento).
    Tudo fica em erp_records do tipo "Escalas" (mesma permissão de antes): não exige migração no D1. */
 'use strict';
 
 const V26_TYPE='Escalas';
-const V26_PAGES=['Escala da semana','Escalas cadastradas','Configurações de mensagens','Relatório de escalas'];
+const V26_PAGES=['Escala da semana','Configurador de escala','Configurações de mensagens','Relatório de escalas'];
 const V26_DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const V26_DOW_FULL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const V26_WEEK_ORDER=[1,2,3,4,5,6,0];
@@ -105,7 +105,7 @@ function v26WeekPage(){const s=v26S,days=v26Days(s.week,v26Add(s.week,6)),staff=
  const all=v26Staff(),noPat=all.filter(e=>!v26CurrentPattern(e)).length;
  content.innerHTML=shellHero('Escala da semana','Escala 5x2 por setor: cada colaborador trabalha 5 dias e folga 2. Filtre a semana, busque o colaborador, veja os próximos 60 dias e envie pelo WhatsApp.','RH / Escalas')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-v26="autoOpen">⚙ Gerar escala automática</button><button type="button" class="secondary-button" data-v26="pattern">+ Definir escala</button><button type="button" class="secondary-button" data-v26="import">Importar colaboradores (Excel/CSV)</button><button type="button" class="secondary-button" data-v26="weekXlsx">Baixar Excel</button><button type="button" class="secondary-button" data-v26="weekCsv">Baixar CSV</button></div>
- ${!all.length?'<div class="notice">Nenhum colaborador cadastrado ainda. Use <b>Importar colaboradores</b> (planilha com Nome, Cargo, Setor e Telefone) ou cadastre em RH › Colaboradores.</div>':noPat?`<div class="notice">${noPat} colaborador(es) sem escala definida. <button type="button" class="table-action" data-v26="goto" data-page="Escalas cadastradas">Ver quem falta</button></div>`:''}
+ ${!all.length?'<div class="notice">Nenhum colaborador cadastrado ainda. Use <b>Importar colaboradores</b> (planilha com Nome, Cargo, Setor e Telefone) ou cadastre em RH › Colaboradores.</div>':noPat?`<div class="notice">${noPat} colaborador(es) sem escala definida. <button type="button" class="table-action" data-v26="goto" data-page="Configurador de escala">Ver quem falta</button></div>`:''}
  <section class="panel v25-filters">
   <div class="v26-weeknav"><button type="button" class="secondary-button" data-v26="week" data-n="-7">◀ Semana anterior</button><label class="field"><span>Semana de</span><input type="date" id="v26-week" value="${esc(s.week)}"></label><button type="button" class="secondary-button" data-v26="week" data-n="7">Próxima semana ▶</button><button type="button" class="secondary-button" data-v26="week" data-n="0">Esta semana</button><strong class="v26-weeklabel">${v25BR(days[0])} a ${v25BR(days[6])}</strong></div>
   ${v26SectorTabs(s.sector,'sector')}
@@ -119,14 +119,14 @@ function v26WeekPage(){const s=v26S,days=v26Days(s.week,v26Add(s.week,6)),staff=
    <td class="v25-nw"><button type="button" class="table-action" data-v26="view" data-id="${esc(e._id)}">Ver escalas</button> <button type="button" class="table-action v26-wa" data-v26="wa" data-id="${esc(e._id)}">WhatsApp</button> <button type="button" class="table-action" data-v26="pattern" data-emp="${esc(e._id)}" data-id="${esc(p?._id||'')}">${p?'Editar escala':'Definir escala'}</button></td></tr>`;}).join('')}
   </tbody><tfoot><tr><th>Trabalhando</th>${working.map(n=>`<th class="${n===0&&people.length?'v26-zero':''}">${n}</th>`).join('')}<th></th><th></th></tr></tfoot></table></div></section>`;}).join('')||`<section class="panel"><p class="muted">${all.length?'Nenhum colaborador com esses filtros.':'Sem colaboradores.'}</p></section>`}`;}
 
-/* ===================== Tela 2 — Escalas cadastradas ================= */
+/* ===================== Tela 2 — Configurador de escala ================= */
 function v26ListPage(){const c=v26C,q=v25N(c.text);
  const match=r=>{const e=v26Emp(r['Colaborador ID']);const sec=e?v26Sector(e):(r.Setor||'Sem setor');if(c.sector!=='Todos'&&sec!==c.sector)return false;if(q&&!v25N((r.Colaborador||'')+' '+(e?.Cargo||'')).includes(q))return false;return true;};
  const pats=v26Patterns(c.removed).filter(match).sort((a,b)=>String(a.Colaborador).localeCompare(String(b.Colaborador),'pt-BR')||String(b.Início).localeCompare(String(a.Início)));
  const adjs=v26Adjusts(c.removed).filter(match).sort((a,b)=>String(b['Data da escala']).localeCompare(String(a['Data da escala'])));
  const missing=v26Visible(c.sector,c.text).filter(e=>!v26CurrentPattern(e));
  const t=v25Today();
- content.innerHTML=shellHero('Escalas cadastradas','Escala de cada colaborador (horário, almoço e folgas) e os ajustes de dias específicos. Edite ou remova quando precisar.','RH / Escalas')+
+ content.innerHTML=shellHero('Configurador de escala','Escala de cada colaborador (horário, almoço e folgas) e os ajustes de dias específicos. Edite ou remova quando precisar.','RH / Escalas')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-v26="autoOpen">⚙ Gerar escala automática</button><button type="button" class="secondary-button" data-v26="pattern">+ Definir escala</button><button type="button" class="secondary-button" data-v26="adjust">+ Ajuste de dia (troca, folga extra, falta)</button></div>
  <section class="panel v25-filters">${v26SectorTabs(c.sector,'csector')}<div class="v25-filter-grid"><label class="field"><span>Buscar colaborador</span><input type="search" id="v26-ctext" value="${esc(c.text)}" placeholder="Nome ou cargo"></label><label class="v25-check"><input type="checkbox" id="v26-removed" ${c.removed?'checked':''}> Mostrar removidas</label></div></section>
  ${missing.length?`<section class="panel"><h3>Sem escala definida (${missing.length})</h3><div class="v26-chips">${missing.map(e=>`<button type="button" class="table-action" data-v26="pattern" data-emp="${esc(e._id)}">${esc(e['Nome completo'])} · ${esc(v26Sector(e))}</button>`).join('')}</div></section>`:''}
@@ -227,10 +227,10 @@ function v26PatternForm(id='',empId=''){const p=v26Patterns(true).find(x=>x._id=
   <label class="field v25-wide"><span>Colaborador *</span><select name="emp" required ${id?'disabled':''}><option value="">Selecione</option>${staff.map(e=>`<option value="${esc(e._id)}" ${eid===e._id?'selected':''}>${esc(e['Nome completo'])} — ${esc(v26Sector(e))}</option>`).join('')}</select></label>
   <label class="field"><span>Início *</span><input type="date" name="Início" value="${esc(p.Início||v26S.week)}" required></label>
   <label class="field"><span>Término (opcional)</span><input type="date" name="Término" value="${esc(p.Término||'')}"></label>
-  <label class="field"><span>Entrada *</span><input type="time" name="Entrada" value="${esc(p.Entrada||'07:00')}" required></label>
-  <label class="field"><span>Saída *</span><input type="time" name="Saída" value="${esc(p.Saída||'17:00')}" required></label>
-  <label class="field"><span>Almoço início</span><input type="time" name="Almoço início" value="${esc(p['Almoço início']??'11:00')}"></label>
-  <label class="field"><span>Almoço fim</span><input type="time" name="Almoço fim" value="${esc(p['Almoço fim']??'12:00')}"></label>
+  <label class="field"><span>Entrada *</span><input type="time" name="Entrada" value="${esc(p.Entrada||v26Jorn(eid?v26Sector(v26Emp(eid)||{}):'').Entrada)}" required></label>
+  <label class="field"><span>Saída *</span><input type="time" name="Saída" value="${esc(p.Saída||v26Jorn(eid?v26Sector(v26Emp(eid)||{}):'').Saída)}" required></label>
+  <label class="field"><span>Almoço início</span><input type="time" name="Almoço início" value="${esc(p['Almoço início']??v26Jorn(eid?v26Sector(v26Emp(eid)||{}):'')['Almoço início'])}"></label>
+  <label class="field"><span>Almoço fim</span><input type="time" name="Almoço fim" value="${esc(p['Almoço fim']??v26Jorn(eid?v26Sector(v26Emp(eid)||{}):'')['Almoço fim'])}"></label>
   <fieldset class="v25-wide v26-mode"><legend>Folgas (5x2: duas por semana)</legend>
    <label><input type="radio" name="Modo" value="Fixa" ${p.Modo!=='Rodízio'?'checked':''}> Fixas — sempre nos mesmos dias</label>
    <label><input type="radio" name="Modo" value="Rodízio" ${p.Modo==='Rodízio'?'checked':''}> Rodízio — a cada semana as folgas andam 1 dia (na semana do início ficam nos dias abaixo)</label>
@@ -272,8 +272,8 @@ function v26BulkForm(sector){const people=v26Staff().filter(e=>v26Sector(e)===se
   <div class="v25-wide v22-participants">${people.map(e=>`<label><input type="checkbox" name="p" value="${esc(e._id)}" checked> ${esc(e['Nome completo'])} <small>${v26CurrentPattern(e)?'(já tem escala: será substituída a partir do início)':''}</small></label>`).join('')}</div>
   <label class="field"><span>Início *</span><input type="date" name="Início" value="${esc(v26S.week)}" required></label>
   <label class="field"><span>Término (opcional)</span><input type="date" name="Término"></label>
-  <label class="field"><span>Entrada *</span><input type="time" name="Entrada" value="07:00" required></label><label class="field"><span>Saída *</span><input type="time" name="Saída" value="17:00" required></label>
-  <label class="field"><span>Almoço início</span><input type="time" name="Almoço início" value="11:00"></label><label class="field"><span>Almoço fim</span><input type="time" name="Almoço fim" value="12:00"></label>
+  <label class="field"><span>Entrada *</span><input type="time" name="Entrada" value="${v26Jorn(sector).Entrada}" required></label><label class="field"><span>Saída *</span><input type="time" name="Saída" value="${v26Jorn(sector).Saída}" required></label>
+  <label class="field"><span>Almoço início</span><input type="time" name="Almoço início" value="${v26Jorn(sector)['Almoço início']}"></label><label class="field"><span>Almoço fim</span><input type="time" name="Almoço fim" value="${v26Jorn(sector)['Almoço fim']}"></label>
   <fieldset class="v25-wide v26-mode"><legend>Folgas</legend><label><input type="radio" name="Modo" value="Rodízio" checked> Rodízio (andam 1 dia por semana)</label><label><input type="radio" name="Modo" value="Fixa"> Fixas</label>
    <div class="v26-two"><label class="field"><span>1ª folga (1º colaborador)</span>${v26DowSel('f1',6)}</label><label class="field"><span>2ª folga</span>${v26DowSel('f2',0)}</label></div>
    <label><input type="checkbox" name="spread" checked> Distribuir folgas: o próximo colaborador começa 1 dia depois, e assim por diante</label></fieldset>
@@ -411,7 +411,7 @@ async function v26RunImport(btn){if(!v26Imp)return;const todo=v26Imp.rows.filter
 
 /* ============================ Integração =========================== */
 const v26OldRenderRecords=renderRecords;
-renderRecords=function(){if(page==='Escala da semana'||page==='Escalas')return v26WeekPage();if(page==='Escalas cadastradas')return v26ListPage();if(page==='Configurações de mensagens')return v26ConfigPage();if(page==='Relatório de escalas')return v26ReportPage();return v26OldRenderRecords();};
+renderRecords=function(){if(page==='Escala da semana'||page==='Escalas')return v26WeekPage();if(page==='Configurador de escala')return v26ListPage();if(page==='Configurações de mensagens')return v26ConfigPage();if(page==='Relatório de escalas')return v26ReportPage();return v26OldRenderRecords();};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-v26]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.v26,id=b.dataset.id;try{switch(a){
  case 'goto':group='RH';page=b.dataset.page;render();break;
  case 'week':v26S.week=b.dataset.n==='0'?v26Mon(v25Today()):v26Add(v26S.week,Number(b.dataset.n));render();break;
@@ -461,8 +461,14 @@ document.addEventListener('input',e=>{const t=e.target;if(t.closest?.('#v26-cfg'
 /* ====================== 2.7.1 · Gerar escala automática ======================
    Monta a escala de todos os setores de uma vez, respeitando o mínimo de pessoas por dia (Configurações do RH)
    e o máximo de 5 dias seguidos: cada pessoa ganha um par de folgas seguidas, espalhado entre o setor.
-   Depois, cada escala pode ser alterada normalmente em Escalas cadastradas. */
+   Depois, cada escala pode ser alterada normalmente em Configurador de escala. */
 const v26AutoCfg=()=>{try{return typeof rhCfg==='function'?rhCfg():{}}catch{return {}}};
+/* Jornada padrão (Configurações do RH), com ajuste por setor */
+const V26_JORN_STD={Entrada:'07:30',Saída:'16:54'};
+var v26IsOffice=sec=>/ESCRITORIO|ADMINISTRA|GERENCIA/.test(v25N(sec||''));
+function v26JornDefault(sec){return {...V26_JORN_STD,...(v26IsOffice(sec)?{'Almoço início':'12:00','Almoço fim':'13:00'}:{'Almoço início':'11:30','Almoço fim':'12:30'})};}
+function v26Jorn(sec){const c=v26AutoCfg();const std={...V26_JORN_STD,...(c['Jornada padrão']||{})};const base={...v26JornDefault(sec),Entrada:std.Entrada,Saída:std.Saída};const o=(c['Jornada por setor']||{})[sec]||{};const r={...base};for(const k of ['Entrada','Saída','Almoço início','Almoço fim'])if(o[k])r[k]=o[k];return r;}
+function v26JornFill(f,sec){if(!f)return;const j=v26Jorn(sec);for(const k of ['Entrada','Saída','Almoço início','Almoço fim'])if(f.elements[k])f.elements[k].value=j[k];}
 const v26AutoSkip=e=>e.Situação==='Afastado'||/dispensad/i.test(e['Regime de ponto']||'');
 function v26AutoKind(sec,people){const k=v25N(sec);if(/ESCRITORIO|ADMINISTRA|GERENCIA/.test(k))return 'segsex';if(people.length&&people.every(e=>/VIGIA|GUARDA|PORTEIRO|SEGURAN/.test(v25N(e.Cargo||''))))return '12x36';return '5x2';}
 function v26AutoGroups(over){const g=new Map();for(const e of v26Staff()){if(v26AutoSkip(e))continue;if(!over&&v26CurrentPattern(e))continue;const k=v26Sector(e);if(!g.has(k))g.set(k,[]);g.get(k).push(e);}return [...g.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));}
@@ -495,16 +501,17 @@ function v26AutoPairs(people,min){const off=[0,0,0,0,0,0,0],out=new Map();const 
 function v26AutoOpen(over=false){const groups=v26AutoGroups(over);const mins=v26AutoCfg()['Mínimo por setor']||{};
  const start=v26Mon(v26Add(v25Today(),7));
  v25Modal('v26-auto','Gerar escala automática',`<form id="v26-auto-form" class="form-grid">
-  <p class="v25-wide muted">O sistema monta a escala de cada setor: <b>5x2</b> com o par de folgas espalhado entre as pessoas (nunca mais de 5 dias seguidos, respeitando o mínimo por dia das Configurações do RH), <b>segunda a sexta</b> para escritório e gerência, e <b>12x36</b> para vigias. Quem é dispensado de ponto ou está afastado fica de fora. Depois é só entrar em Escalas cadastradas e alterar quem precisar.</p>
+  <p class="v25-wide muted">O sistema monta a escala de cada setor: <b>5x2</b> com o par de folgas espalhado entre as pessoas (nunca mais de 5 dias seguidos, respeitando o mínimo por dia das Configurações do RH), <b>segunda a sexta</b> para escritório e gerência, e <b>12x36</b> para vigias. Quem é dispensado de ponto ou está afastado fica de fora. Depois é só entrar em Configurador de escala e alterar quem precisar.</p>
   <label class="field"><span>Início da escala *</span><input type="date" name="Início" value="${start}" required></label>
+  <label class="field"><span>Fim da escala</span><input type="date" name="Término" value=""><small class="muted">Vazio = sem data para acabar</small></label>
   <label class="field"><span>Folga no domingo pelo menos a cada</span><select name="sunEvery"><option value="2">2 semanas (revezamento quinzenal)</option><option value="3" selected>3 semanas</option><option value="4">4 semanas</option></select></label>
   <label class="v25-check v25-wide"><input type="checkbox" name="over" ${over?'checked':''} data-v26auto="reload"> Refazer também quem já tem escala</label>
   <p class="v25-wide muted"><b>Regras usadas no 5x2:</b> 2 folgas por semana (DSR); nunca mais de ${Math.min(6,Number(v26AutoCfg()['Máx dias seguidos'])||6)} dias seguidos de trabalho (trava das Configurações do RH; a lei não permite passar do 7º dia); folga coincidindo com o domingo de forma periódica, no intervalo escolhido (CLT art. 67 e Lei 605/49; para mulheres a CLT, art. 386, pede revezamento quinzenal). Confirme a regra com a contabilidade.</p>
   <div class="v25-wide table-scroll"><table class="data-table"><thead><tr><th></th><th>Setor</th><th>Pessoas</th><th>Tipo</th><th>Entrada</th><th>Saída</th><th>Almoço</th><th>Mínimo/dia</th></tr></thead><tbody>
   ${groups.map(([sec,people],i)=>{const kind=v26AutoKind(sec,people),night=kind==='12x36';return `<tr data-sec="${esc(sec)}"><td><input type="checkbox" name="on" ${sec==='Sem setor'?'':'checked'}></td><td><b>${esc(sec)}</b></td><td>${people.length}</td>
    <td><select name="kind"><option value="5x2" ${kind==='5x2'?'selected':''}>5x2 com rodízio (sábados e domingos alternados)</option><option value="segsex" ${kind==='segsex'?'selected':''}>Seg a sex (folga sáb e dom)</option><option value="12x36" ${night?'selected':''}>12x36</option></select></td>
-   <td><input type="time" name="ent" value="${night?'19:00':'07:00'}"></td><td><input type="time" name="sai" value="${night?'07:00':'16:48'}"></td>
-   <td class="v25-nw"><input type="time" name="ai" value="${night?'':'11:00'}"> – <input type="time" name="af" value="${night?'':'12:00'}"></td><td>${Number(mins[sec])||0}</td></tr>`;}).join('')||'<tr><td colspan="8">Todos já têm escala. Marque "Refazer também quem já tem escala" para gerar de novo.</td></tr>'}</tbody></table></div>
+   <td><input type="time" name="ent" value="${night?'19:00':v26Jorn(sec).Entrada}"></td><td><input type="time" name="sai" value="${night?'07:00':v26Jorn(sec).Saída}"></td>
+   <td class="v25-nw"><input type="time" name="ai" value="${night?'':v26Jorn(sec)['Almoço início']}"> – <input type="time" name="af" value="${night?'':v26Jorn(sec)['Almoço fim']}"></td><td>${Number(mins[sec])||0}</td></tr>`;}).join('')||'<tr><td colspan="8">Todos já têm escala. Marque "Refazer também quem já tem escala" para gerar de novo.</td></tr>'}</tbody></table></div>
   <div class="v25-wide" id="v26-auto-prev"></div></form>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="v26-auto">Cancelar</button><button type="button" class="secondary-button" data-v26="autoPrev">Ver prévia</button><button type="button" class="primary-button" data-v26="autoSave">Gerar e salvar</button>`);v26Wide('v26-auto');v26AutoPreview();}
 function v26AutoPlan(){const f=document.getElementById('v26-auto-form');if(!f)return null;const over=f.over.checked;const groups=new Map(v26AutoGroups(over));const mins=v26AutoCfg()['Mínimo por setor']||{};const plan=[];
@@ -513,12 +520,12 @@ function v26AutoPlan(){const f=document.getElementById('v26-auto-form');if(!f)re
   if(kind==='5x2'){const L=Number(f.elements.sunEvery.value)||3,maxRun=Math.min(6,Number(v26AutoCfg()['Máx dias seguidos'])||6);const r=v26AutoCycle(people,Number(mins[sec])||0,L,maxRun);res=people.map(e=>({e,rec:{...base,Modo:'Ciclo',Ciclo:r.cyc.get(e._id),Folgas:r.cyc.get(e._id)[0],Escala:'5x2'}}));plan.push({sec,kind,res,work:r.work,min:Number(mins[sec])||0});}
   else if(kind==='segsex'){res=people.map(e=>({e,rec:{...base,Modo:'Fixa',Folgas:[6,0],Escala:'5x2'}}));plan.push({sec,kind,res,work:[0,people.length,people.length,people.length,people.length,people.length,0],min:Number(mins[sec])||0});}
   else{res=people.map((e,i)=>({e,rec:{...base,Modo:'12x36',Folgas:[],Escala:'12x36',startShift:i%2}}));const half=Math.ceil(people.length/2);plan.push({sec,kind,res,work:[0,1,2,3,4,5,6].map(()=>`${half}/${people.length-half}`),min:Number(mins[sec])||0});}}
- return {f,plan,Início:f.elements['Início'].value};}
+ return {f,plan,Início:f.elements['Início'].value,Término:f.elements['Término']?.value||''};}
 function v26AutoPreview(){const P=v26AutoPlan(),o=document.getElementById('v26-auto-prev');if(!P||!o)return;
  o.innerHTML=P.plan.length?`<h4>Prévia: menor número de pessoas trabalhando em cada dia da semana (em todo o rodízio)</h4><div class="table-scroll"><table class="data-table"><thead><tr><th>Setor</th>${V26_DOW.map(d=>`<th>${d}</th>`).join('')}<th>Folgas de cada um</th></tr></thead><tbody>${P.plan.map(p=>`<tr><td><b>${esc(p.sec)}</b>${p.min?` <small>mín. ${p.min}</small>`:''}</td>${p.work.map(w=>`<td class="${typeof w==='number'&&p.min&&w<p.min&&p.kind==='5x2'?'v26-aus':''}">${w}</td>`).join('')}<td><small>${p.res.map(x=>`${esc(v26First?v26First(x.e['Nome completo']):x.e['Nome completo'])}: ${x.rec.Modo==='12x36'?'12x36':x.rec.Modo==='Ciclo'?x.rec.Ciclo.map(w=>w.map(d=>V26_DOW[d]).join('+')).join(' / '):x.rec.Folgas.map(d=>V26_DOW[d]).join('+')}`).join(' · ')}</small></td></tr>`).join('')}</tbody></table></div>${P.plan.some(p=>p.kind==='5x2'&&p.min&&p.work.some(w=>w<p.min))?'<p class="notice">Algum setor fica abaixo do mínimo em algum dia: não há gente suficiente para 2 folgas por pessoa com esse mínimo. Reduza o mínimo ou ajuste à mão depois.</p>':''}`:'';}
 async function v26AutoSave(btn){const P=v26AutoPlan();if(!P||!P.f.reportValidity())return;const all=P.plan.flatMap(p=>p.res);if(!all.length)return notify('Nenhum setor marcado.',true);
- if(!confirm(`Gerar escala para ${all.length} colaborador(es) a partir de ${v25BR(P.Início)}?`))return;btn.disabled=true;let ok=0,fail=0;
- for(const {e,rec} of all){const ini=rec.startShift?v26Add(P.Início,1):P.Início;const r={...v26Stamp(),_tipo:'Padrão','Colaborador ID':e._id,Colaborador:e['Nome completo'],Setor:v26Sector(e),Início:rec.Modo==='Ciclo'?v26Mon(ini):ini,...(rec.Ciclo?{Ciclo:rec.Ciclo}:{}),Término:'',Entrada:rec.Entrada,Saída:rec.Saída,'Almoço início':rec['Almoço início'],'Almoço fim':rec['Almoço fim'],Modo:rec.Modo,Folgas:rec.Folgas,Observações:'Gerada automaticamente',Situação:'Ativa',Escala:rec.Escala,'Atualizado por':sessionUser?.username||''};
+ if(P.Término&&P.Término<P.Início)return notify('O fim da escala é antes do início.',true);if(!confirm(`Gerar escala para ${all.length} colaborador(es) de ${v25BR(P.Início)}${P.Término?' até '+v25BR(P.Término):' sem data para acabar'}?`))return;btn.disabled=true;let ok=0,fail=0;
+ for(const {e,rec} of all){const ini=rec.startShift?v26Add(P.Início,1):P.Início;const r={...v26Stamp(),_tipo:'Padrão','Colaborador ID':e._id,Colaborador:e['Nome completo'],Setor:v26Sector(e),Início:rec.Modo==='Ciclo'?v26Mon(ini):ini,...(rec.Ciclo?{Ciclo:rec.Ciclo}:{}),Término:P.Término||'',Entrada:rec.Entrada,Saída:rec.Saída,'Almoço início':rec['Almoço início'],'Almoço fim':rec['Almoço fim'],Modo:rec.Modo,Folgas:rec.Folgas,Observações:'Gerada automaticamente',Situação:'Ativa',Escala:rec.Escala,'Atualizado por':sessionUser?.username||''};
   try{await v26ClosePrevious(e,r);await v26Put(r);ok++;btn.textContent=`Salvando ${ok}/${all.length}...`;}catch{fail++;}}
  v25Close('v26-auto');render();notify(`Escala gerada para ${ok} colaborador(es)${fail?` · ${fail} falharam (tente de novo)`:''}. Confira em Escala da semana e altere quem precisar.`,!!fail);}
 window.addEventListener('click',async e=>{const b=e.target.closest('[data-v26="autoOpen"],[data-v26="autoPrev"],[data-v26="autoSave"]');if(!b)return;e.stopImmediatePropagation();
@@ -548,3 +555,18 @@ function v26PrintSector(sec){const people=v26Staff().filter(e=>v26Sector(e)===se
  v26PrintWin('Escala e termo — '+sec,grid+termo);}
 window.addEventListener('click',e=>{const b=e.target.closest('[data-v26="printOne"],[data-v26="printSector"]');if(!b)return;e.stopImmediatePropagation();
  try{if(b.dataset.v26==='printOne')v26PrintOne(b.dataset.id,b.dataset.from,b.dataset.to);else v26PrintSector(b.dataset.sector);}catch(err){notify(err.message||String(err),true);}},true);
+
+/* jornada do setor ao escolher o colaborador numa escala nova */
+window.addEventListener('change',e=>{const t=e.target;if(t?.name!=='emp')return;const f=t.closest('#v26-pat-form');if(!f||f.dataset.id)return;const emp=v26Emp(t.value);if(emp)v26JornFill(f,v26Sector(emp));},true);
+
+/* Aplica a jornada do setor às escalas ativas (menos 12x36), a partir de uma data, sem mexer no passado nem no rodízio das folgas */
+async function v26ApplyJornada(from,onlySec){let n=0;const K=['Entrada','Saída','Almoço início','Almoço fim'];
+ for(const p of v26Patterns()){if(p.Modo==='12x36'||(p.Término&&p.Término<from))continue;const e=v26Emp(p['Colaborador ID']);const sec=e?v26Sector(e):(p.Setor||'');if(onlySec&&!onlySec.includes(sec))continue;
+  const j=v26Jorn(sec);if(K.every(k=>(p[k]||'')===(j[k]||'')))continue;
+  if((p.Início||'')>=from){await v26Put({...p,...j,_updated:new Date().toISOString()});n++;continue;}
+  const phased=p.Modo==='Ciclo'||p.Modo==='Rodízio';const start=phased?v26Mon(from)<from?v26Add(v26Mon(from),7):v26Mon(from):from;
+  const w=Math.round((v26D(start)-v26D(v26Mon(p.Início)))/(7*864e5));const rec={...p,...v26Stamp(),...j,Início:start,'Jornada ajustada de':p._id,Observações:((p.Observações||'')+' · Jornada do setor aplicada').replace(/^ · /,'')};
+  if(p.Modo==='Ciclo'&&Array.isArray(p.Ciclo)){const L=p.Ciclo.length;rec.Ciclo=p.Ciclo.map((_,i)=>p.Ciclo[(((i+w)%L)+L)%L]);rec.Folgas=rec.Ciclo[0];}
+  if(p.Modo==='Rodízio')rec.Folgas=(p.Folgas||[]).map(d=>(((Number(d)+w)%7)+7)%7);
+  await v26Put({...p,Término:v26Add(start,-1),_updated:new Date().toISOString()});await v26Put(rec);n++;}
+ return n;}
