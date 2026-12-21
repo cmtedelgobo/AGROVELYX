@@ -144,7 +144,7 @@ async function nfeFinish(req,db,u,can){
 }
 async function nfeList(db,u,can){
  if(!await can('Entrada de NF-e (XML)','read')&&!await can('Entrada de NF-e (XML)'))return fail('Sem permissão.',403);
- const inv=(await db.prepare('SELECT id,access_key,number,series,issue_date,supplier_name,supplier_doc,total_value,items_count,status,imported_at FROM agv24_invoices WHERE organization_id=? AND farm_id=? ORDER BY imported_at DESC LIMIT 100').bind(u.organization_id,u.farm_id).all()).results;
+ const inv=(await db.prepare('SELECT id,access_key,number,series,issue_date,supplier_name,supplier_doc,total_value,items_count,status,imported_at FROM agv24_invoices WHERE organization_id=? AND farm_id=? ORDER BY imported_at DESC LIMIT 2000').bind(u.organization_id,u.farm_id).all()).results;
  return ok({invoices:inv});
 }
 async function nfeDetail(db,u,url,can){

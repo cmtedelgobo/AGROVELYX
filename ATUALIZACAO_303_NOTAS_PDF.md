@@ -1,0 +1,102 @@
+# AGROVELYX Suínos 3.0.3: notas fiscais em PDF
+
+## O que muda
+
+**1. Fábrica de Ração › Entrada de NF-e: botão "Importar notas em PDF"**
+(o mesmo botão aparece em Estoque e Patrimônio › Entrada de NF-e)
+- Selecione ou arraste **centenas de PDFs de uma vez**. Também aceita fotos das notas.
+- O sistema lê cada DANFE no próprio navegador:
+  - **PDF com texto**: a leitura é direta e leva menos de 1 segundo por nota.
+  - **PDF escaneado** (como as notas de milho do HP Scan): faz OCR em português e lê a **chave de acesso no código de barras**.
+- O sistema confere tudo: dígito verificador da chave, CPF/CNPJ, quantidade × valor unitário, soma dos itens, soma das parcelas e se o mês da emissão bate com a chave.
+- Aparece uma **tabela de conferência** com filtros: Prontas, Revisar, Já lançadas/repetidas e Erro.
+  - Na própria tabela dá para corrigir data, fornecedor, valor, vencimento, chave, categoria do estoque e conversão de unidade.
+  - O botão **Ver PDF** abre a nota original para comparar.
+- **Exportar CSV** e **Exportar Excel (.xlsx)**: uma linha por item, com chave, número, série, emissão, emitente, destinatário, produto, NCM, CFOP, quantidade, valores, parcelas e avisos.
+- Ao clicar em **Lançar**, para cada nota marcada:
+  - ☑ **Dar entrada no estoque**: o milho vai para a fábrica de ração em kg, como no XML. O fornecedor é cadastrado automaticamente.
+  - ☑ **Gerar contas a pagar**: uma conta por parcela, com o vencimento e o valor da duplicata da nota. Se a nota não tiver parcela, gera 1 conta com vencimento na data de emissão, com o aviso "confira" nas observações.
+- Não duplica nada:
+  - a mesma chave aparecendo duas vezes na lista fica marcada como "Repetida";
+  - nota que já está no estoque ou no contas a pagar fica marcada como "Já lançada".
+- Na lista **"Notas já lançadas nesta granja"** entraram os botões Exportar CSV e Exportar Excel. A lista agora mostra até 2.000 notas (antes eram 100).
+
+**2. Comercial › Outras receitas: botão "Importar notas em PDF"**
+- Funciona do mesmo jeito, para **notas de venda** (madeira, esterco, sucata…).
+- Lança em **Outras receitas** e gera as **Contas a receber** pelas parcelas da nota.
+
+**3. Notas em XML também geram as contas**
+- Entrada de NF-e (XML) → gera **contas a pagar** pelas duplicatas do XML.
+- Outras receitas › Importar XML → gera **contas a receber**.
+- Os formulários de Contas a pagar e Contas a receber ganharam o campo **Chave de acesso**.
+
+## Arquivos do pacote
+
+| Arquivo | Situação |
+|---|---|
+| `public/nfepdf.js` | **novo**: tela de importação, lançamento e exportação |
+| `public/nfepdf_parser.js` | **novo**: leitor do DANFE (campos e conferências) |
+| `public/index.html` | carrega os dois arquivos novos; versão 3.0.3 |
+| `public/rh/index.html` | só a versão (3.0.3), para o navegador baixar os arquivos novos |
+| `public/app.js` | botão PDF em Outras receitas, contas a receber do XML, campo Chave de acesso |
+| `public/v24.js` | botão PDF na Entrada de NF-e, contas a pagar do XML, exportar notas lançadas |
+| `public/styles.css` | visual da janela de importação |
+| `public/sw.js` | guarda os arquivos novos para uso offline (cache v303) |
+| `src/v24.js` | lista de notas lançadas: até 2.000 (antes 100) |
+
+Não há tabela nova no banco. O `wrangler.jsonc` não muda e **não vai no pacote**: mantenha o seu.
+
+## Como subir
+
+### 1. Backup
+Em Administração › Backups, baixe um backup completo antes de subir.
+
+### 2. Migração 017 (necessária para dar entrada no **estoque**)
+A tela de Entrada de NF-e mostra "Execute a migração 017 no D1". Sem essa migração, o estoque por nota não funciona, nem por XML nem por PDF. O contas a pagar funciona mesmo sem ela.
+
+1. Abra Cloudflare › D1 › `agrovelyx-prod` › **Console**.
+2. Abra a pasta `migrations/017_console_bloco_a_bloco/` do repositório.
+3. Execute os arquivos **017_01.sql até 017_08.sql, em ordem, um por vez**: copie o conteúdo, cole no Console e clique em Execute.
+   - Se der erro, pare e me mande um print.
+   - A mensagem `No SQL statements detected` quer dizer que o comando não foi executado.
+4. Confira com este comando:
+
+```sql
+SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'agv23_%' OR name LIKE 'agv24_%') ORDER BY name;
+```
+
+O resultado esperado é **6 tabelas `agv24_`** e as **10 tabelas `agv23_`** da migração 016.
+
+Os comandos só criam tabelas (`CREATE ... IF NOT EXISTS`): não apagam nem alteram nada do que já existe.
+
+### 3. GitHub
+1. No repositório `AGROVELYX`, clique em **Add file › Upload files**.
+2. Arraste as pastas **`public`** e **`src`** do zip. Os arquivos com o mesmo nome são substituídos e os outros continuam como estão.
+3. Clique em **Commit changes**.
+4. No Cloudflare, espere o deploy novo ficar **Ready**.
+5. Abra o sistema e aperte **Ctrl+F5**. O rodapé e o menu devem mostrar **Versão 3.0.3**.
+
+### 4. Teste rápido
+1. Entre em Fábrica de Ração › Entrada de NF-e › **Importar notas em PDF**.
+2. Escolha as notas 610 e 615 de milho. As duas devem aparecer como **Pronta**:
+   - Sidnei Alberti e Outros, 18/12/2026
+   - R$ 19.900,83 e R$ 19.976,67
+   - vencimento 10/01/2027
+   - milho em kg
+3. Clique em **Exportar Excel** e confira a planilha.
+4. Clique em **Lançar**. Depois confira:
+   - Financeiro › Contas a pagar: as 2 contas;
+   - Estoque de ingredientes: + 36.810 kg de milho.
+
+## Dicas para as 400 notas
+
+- **Na primeira vez**, o navegador baixa o leitor de OCR em português (uns 20 MB). Depois ele fica guardado no computador.
+- **Tempo de leitura**: a nota escaneada leva cerca de 5 a 10 segundos e o sistema lê 2 por vez num computador comum. Para 400 notas, conte de 20 a 30 minutos. A nota em PDF com texto é quase instantânea.
+- **Deixe a aba aberta** durante a leitura. Se fechar, o sistema avisa.
+  - Dá para **Parar leitura** e depois **Continuar**.
+  - Também dá para dividir em lotes de 100.
+- Para conferir, use o filtro **Revisar**: mostra só as notas em que alguma conferência não bateu. As **Prontas** já vêm marcadas. As de **Revisar** ficam desmarcadas até você conferir e marcar.
+- **Exporte o Excel antes de lançar** se quiser guardar a conferência.
+- **Anotações à mão na nota** (por exemplo "+ frete" escrito a caneta) são ignoradas. Se o frete for uma conta separada, lance à mão no Contas a pagar.
+- O sistema não guarda o PDF original. Ele lê o arquivo e grava só os dados da nota.
+- O leitor (pdf.js, tesseract.js e zxing) é carregado da internet (cdnjs/jsdelivr) **só quando você usa o botão**, igual à importação de certificados do RH.
