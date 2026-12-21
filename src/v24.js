@@ -144,8 +144,62 @@ async function nfeFinish(req,db,u,can){
 }
 async function nfeList(db,u,can){
  if(!await can('Entrada de NF-e (XML)','read')&&!await can('Entrada de NF-e (XML)'))return fail('Sem permissão.',403);
- const inv=(await db.prepare('SELECT id,access_key,number,series,issue_date,supplier_name,supplier_doc,total_value,items_count,status,imported_at FROM agv24_invoices WHERE organization_id=? AND farm_id=? ORDER BY imported_at DESC LIMIT 2000').bind(u.organization_id,u.farm_id).all()).results;
+ const inv=(await db.prepare("SELECT i.id,i.access_key,i.number,i.series,i.issue_date,i.supplier_name,i.supplier_doc,i.total_value,i.items_count,i.status,i.imported_at,(SELECT COALESCE(SUM(CASE WHEN lower(it.base_unit)='kg' THEN it.base_qty WHEN upper(it.unit) IN ('KG','KGS') THEN it.quantity ELSE 0 END),0) FROM agv24_invoice_items it WHERE it.invoice_id=i.id) AS items_kg FROM agv24_invoices i WHERE i.organization_id=? AND i.farm_id=? ORDER BY i.imported_at DESC LIMIT 2000").bind(u.organization_id,u.farm_id).all()).results;
+ // 3.0.3: pesagem (ticket da balança), transportador e placa de cada nota
+ const pes=new Map();for(const r of await recordsOf(db,u,NFE_WEIGH))pes.set(r.value['Invoice ID'],r.value);
+ for(const x of inv){const w=pes.get(x.id)||{};x.note_kg=Number(w['Peso da nota (kg)'])>0?Number(w['Peso da nota (kg)']):x.items_kg;x.ticket=w['Número do ticket']||'';x.scale_kg=w['Peso na balança (kg)']===''||w['Peso na balança (kg)']==null?null:Number(w['Peso na balança (kg)']);x.carrier=w.Transportador||'';x.freight_mode=w['Modalidade do frete']||'';x.freight=w['Valor do frete (R$)']==null||w['Valor do frete (R$)']===''?null:Number(w['Valor do frete (R$)']);x.plate=w.Placa||'';x.diff_kg=x.scale_kg!=null&&x.note_kg>0?round(x.scale_kg-x.note_kg,3):null;}
  return ok({invoices:inv});
+}
+/* 3.0.3: ticket da balança, peso recebido, transportador e placa de uma nota lançada (sem SQL: fica em erp_records) */
+const NFE_WEIGH='Pesagens de NF-e';
+async function nfeWeigh(req,db,u,can){
+ if(!await can('Entrada de NF-e (XML)'))return fail('Sem permissão para alterar notas.',403);
+ const b=await req.json();let inv=null;
+ if(b.invoiceId)inv=await invoiceOf(db,u,clean(b.invoiceId,80));
+ if(!inv&&b.accessKey)inv=await db.prepare('SELECT * FROM agv24_invoices WHERE farm_id=? AND organization_id=? AND access_key=?').bind(u.farm_id,u.organization_id,digits(b.accessKey)).first();
+ if(!inv)return fail('Nota não encontrada nesta granja.',404);
+ const id='pes-'+inv.id;const old=await db.prepare('SELECT payload_json FROM erp_records WHERE id=? AND farm_id=? AND organization_id=?').bind(id,u.farm_id,u.organization_id).first();
+ let prev={};try{prev=old?JSON.parse(old.payload_json):{};}catch{}
+ const has=k=>Object.prototype.hasOwnProperty.call(b,k);
+ const scale=has('scaleKg')?(b.scaleKg===''||b.scaleKg==null?null:num(b.scaleKg)):prev['Peso na balança (kg)'];
+ if(scale!=null&&scale!==''&&!(scale>0))return fail('Peso na balança inválido.');
+ const noteKg=has('noteKg')&&num(b.noteKg)>0?num(b.noteKg):prev['Peso da nota (kg)']??null;
+ const now=new Date().toISOString();
+ const v={...prev,_id:id,'Invoice ID':inv.id,'Chave de acesso':inv.access_key,Nota:`${inv.number||''}${inv.series?'/'+inv.series:''}`,Fornecedor:inv.supplier_name||'',
+  'Número do ticket':has('ticket')?clean(b.ticket,40):(prev['Número do ticket']||''),'Peso na balança (kg)':scale??null,'Peso da nota (kg)':noteKg,
+  Transportador:has('carrier')?clean(b.carrier,120):(prev.Transportador||''),'Modalidade do frete':has('freightMode')?clean(b.freightMode,60):(prev['Modalidade do frete']||''),'Valor do frete (R$)':has('freight')?(b.freight===''||b.freight==null||!(num(b.freight)>=0)?null:round(num(b.freight),2)):(prev['Valor do frete (R$)']??null),Placa:has('plate')?clean(b.plate,10).toUpperCase():(prev.Placa||''),
+  'Registrado por':u.username,_created:prev._created||now,_updated:now};
+ const items=(await db.prepare("SELECT COALESCE(SUM(CASE WHEN lower(base_unit)='kg' THEN base_qty WHEN upper(unit) IN ('KG','KGS') THEN quantity ELSE 0 END),0) kg FROM agv24_invoice_items WHERE invoice_id=?").bind(inv.id).first())?.kg||0;
+ const nk=Number(v['Peso da nota (kg)'])>0?Number(v['Peso da nota (kg)']):items;v['Diferença (kg)']=v['Peso na balança (kg)']!=null&&nk>0?round(Number(v['Peso na balança (kg)'])-nk,3):null;
+ const json=JSON.stringify(v);
+ await db.batch([old?db.prepare('UPDATE erp_records SET payload_json=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND farm_id=? AND organization_id=?').bind(json,u.user_id,id,u.farm_id,u.organization_id):insertRecord(db,u,NFE_WEIGH,id,v),auditStmt(db,u,'Entrada de NF-e (XML)','agv24_invoices',inv.id,'NFE_TICKET')]);
+ return ok({ok:true,weigh:v});
+}
+/* 3.0.3.1: excluir uma nota lançada (estoque, compras da fábrica, contas a pagar em aberto e pesagem).
+   Só permite se nada dessa nota já saiu do estoque ou foi usado em ordem de produção. */
+async function nfeDelete(req,db,u,can){
+ if(!await can('Entrada de NF-e (XML)'))return fail('Sem permissão para excluir notas.',403);
+ const b=await req.json();const inv=await invoiceOf(db,u,clean(b.invoiceId,80));if(!inv)return fail('Nota não encontrada nesta granja.',404);
+ const F=u.farm_id,O=u.organization_id;
+ const sl=(await db.prepare('SELECT id,received_qty,remaining_qty FROM agv24_supply_lots WHERE farm_id=? AND invoice_id=?').bind(F,inv.id).all()).results;
+ if(sl.some(l=>Math.abs(l.received_qty-l.remaining_qty)>1e-6))return fail('Não dá para excluir: parte do estoque desta nota já teve saída. Faça um ajuste em vez de excluir.',409);
+ const pur=(await db.prepare("SELECT id FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type='Compra de ingredientes' AND json_extract(payload_json,'$.\"Chave NF-e\"')=?").bind(O,F,inv.access_key).all()).results.map(r=>r.id);
+ const lots=pur.length?(await db.prepare(`SELECT id,received_kg,remaining_kg FROM agv23_ingredient_lots WHERE farm_id=? AND purchase_id IN (${pur.map(()=>'?').join(',')})`).bind(F,...pur).all()).results:[];
+ if(lots.some(l=>Math.abs(l.received_kg-l.remaining_kg)>1e-6))return fail('Não dá para excluir: parte do ingrediente desta nota já foi usada em ordem de produção.',409);
+ if(lots.length){const used=await db.prepare(`SELECT COUNT(*) n FROM agv23_production_ingredients WHERE ingredient_lot_id IN (${lots.map(()=>'?').join(',')})`).bind(...lots.map(l=>l.id)).first();if((used?.n||0)>0)return fail('Não dá para excluir: o ingrediente desta nota já entrou numa ordem de produção.',409);}
+ const contas=(await db.prepare("SELECT id,json_extract(payload_json,'$.\"Situação\"') st FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type='Contas a pagar' AND json_extract(payload_json,'$.\"Chave de acesso\"')=?").bind(O,F,inv.access_key).all()).results;
+ const openC=contas.filter(c=>!c.st||c.st==='Em aberto').map(c=>c.id),kept=contas.length-openC.length;
+ const st=[];const inList=(arr)=>arr.map(()=>'?').join(',');
+ if(lots.length){st.push(db.prepare(`DELETE FROM agv23_stock_ledger WHERE farm_id=? AND ingredient_lot_id IN (${inList(lots)})`).bind(F,...lots.map(l=>l.id)));st.push(db.prepare(`DELETE FROM agv23_ingredient_lots WHERE farm_id=? AND id IN (${inList(lots)})`).bind(F,...lots.map(l=>l.id)));}
+ if(pur.length){st.push(db.prepare(`DELETE FROM agv23_purchase_states WHERE farm_id=? AND record_id IN (${inList(pur)})`).bind(F,...pur));st.push(db.prepare(`DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND id IN (${inList(pur)})`).bind(O,F,...pur));}
+ if(sl.length){st.push(db.prepare(`DELETE FROM agv24_supply_ledger WHERE farm_id=? AND lot_id IN (${inList(sl)})`).bind(F,...sl.map(l=>l.id)));st.push(db.prepare('DELETE FROM agv24_supply_lots WHERE farm_id=? AND invoice_id=?').bind(F,inv.id));}
+ st.push(db.prepare('DELETE FROM agv24_invoice_items WHERE farm_id=? AND invoice_id=?').bind(F,inv.id));
+ st.push(db.prepare('DELETE FROM agv24_invoices WHERE farm_id=? AND organization_id=? AND id=?').bind(F,O,inv.id));
+ st.push(db.prepare('DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND id=?').bind(O,F,'pes-'+inv.id));
+ if(openC.length)st.push(db.prepare(`DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND id IN (${inList(openC)})`).bind(O,F,...openC));
+ st.push(auditStmt(db,u,'Entrada de NF-e (XML)','agv24_invoices',inv.id,'NFE_DELETE'));
+ await db.batch(st);
+ return ok({ok:true,purchases:pur,contas:openC,keptPaid:kept,number:inv.number});
 }
 async function nfeDetail(db,u,url,can){
  if(!await can('Entrada de NF-e (XML)','read')&&!await can('Entrada de NF-e (XML)'))return fail('Sem permissão.',403);
@@ -200,6 +254,8 @@ export async function handleV24(req,db,u,url){
   if(p==='/api/v24/nfe/items'&&m==='POST')return await nfeItems(req,db,u,can);
   if(p==='/api/v24/nfe/finish'&&m==='POST')return await nfeFinish(req,db,u,can);
   if(p==='/api/v24/nfe/list'&&m==='GET')return await nfeList(db,u,can);
+  if(p==='/api/v24/nfe/weigh'&&m==='POST')return await nfeWeigh(req,db,u,can);
+  if(p==='/api/v24/nfe/delete'&&m==='POST')return await nfeDelete(req,db,u,can);
   if(p==='/api/v24/nfe/detail'&&m==='GET')return await nfeDetail(db,u,url,can);
   if(p==='/api/v24/nfe/map'&&m==='GET')return await nfeMap(db,u,url);
   if(p==='/api/v24/stock'&&m==='GET')return await stockView(db,u,can);

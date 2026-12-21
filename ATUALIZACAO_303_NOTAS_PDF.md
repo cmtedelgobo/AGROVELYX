@@ -100,3 +100,36 @@ Os comandos só criam tabelas (`CREATE ... IF NOT EXISTS`): não apagam nem alte
 - **Anotações à mão na nota** (por exemplo "+ frete" escrito a caneta) são ignoradas. Se o frete for uma conta separada, lance à mão no Contas a pagar.
 - O sistema não guarda o PDF original. Ele lê o arquivo e grava só os dados da nota.
 - O leitor (pdf.js, tesseract.js e zxing) é carregado da internet (cdnjs/jsdelivr) **só quando você usa o botão**, igual à importação de certificados do RH.
+
+---
+
+# 3.0.3.1: ticket da balança, frete e excluir nota
+
+**Na importação de PDF (compras)**, a tabela de conferência ganhou duas colunas novas:
+- **Transportador / placa / frete**
+  - Transportador e placa vêm lidos da nota.
+  - **Frete por conta (CIF/FOB)** também vem lido da nota (campo "Frete por conta" do DANFE ou `modFrete` do XML).
+  - O **Valor do frete (R$)** você digita à mão.
+- **Ticket da balança**
+  - **Nº do ticket** e **Peso na balança (kg)** você preenche.
+  - O sistema mostra o **peso da nota** (peso líquido do DANFE) e a **DIFERENÇA** em kg e %: vermelho quando falta, verde quando sobra.
+
+**Em "Notas já lançadas nesta granja"**:
+- Colunas novas: Transportador/placa, Frete (com CIF/FOB), Ticket, Peso da nota, Peso na balança e **Diferença**.
+- Botão **Informar ticket / Alterar ticket**: abre uma janela com ticket, peso na balança, peso da nota, transportador, placa, CIF/FOB e valor do frete. A diferença aparece na hora.
+- Botão **Excluir**: tira a nota do sistema para importar de novo. Sai junto:
+  - a entrada no estoque,
+  - as compras da fábrica geradas por ela,
+  - as contas a pagar **em aberto** dessa nota,
+  - o ticket.
+
+  Contas já pagas são mantidas. Se parte do estoque da nota já teve saída ou entrou numa ordem de produção, o sistema não deixa excluir.
+
+**O Excel e o CSV** (da importação e das notas lançadas) trazem: Transportador, Placa, Modalidade do frete, Valor do frete, Peso da nota (kg), Nº do ticket, Peso na balança (kg), Diferença (kg) e Diferença (%). Também foram corrigidos:
+- "Lançada em" agora sai no horário de Brasília;
+- número e série saem como número.
+
+**As notas em XML** também gravam transportador, placa, CIF/FOB e peso líquido. O ticket você informa pelo botão.
+
+Sem SQL novo: o ticket fica em `erp_records` (tipo "Pesagens de NF-e").
+Arquivos: os mesmos da 3.0.3 (`public/` e `src/v24.js`). Rodapé: **Versão 3.0.3.1**.

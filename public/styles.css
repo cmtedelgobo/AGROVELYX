@@ -326,3 +326,15 @@ body.agv-offline .agv-logo,body.agv-offline .side-product img{filter:hue-rotate(
 .nfp-done{color:#1c6b43;margin-top:3px;max-width:230px}
 .nfp-modal{width:min(1460px,99vw)!important}
 .nfp-table td:nth-child(2){min-width:125px}
+.nfp-table input.nfp-plate{width:90px;margin-top:3px;text-transform:uppercase}
+.nfp-table input[data-nfp-f=carrier]{min-width:140px}
+.nfp-table input.nfp-ticket{width:120px}
+.nfp-table input.nfp-scale{width:120px;margin-top:3px}
+.nfp-neg{color:#9b2633}.nfp-pos{color:#1c6b43}
+.nfp-table input.nfp-freight{width:100px;margin-top:3px}
+.v24-del{color:#9b2633!important}
+.nfp-table select.nfp-fmode{display:block;margin-top:3px;max-width:170px}
+.v24-inv{min-width:1500px}
+.v24-inv th,.v24-inv td{white-space:nowrap}
+.v24-inv td small{display:block;font-size:11px;color:#6a7f75}
+.v24-inv .v22-actions{flex-wrap:nowrap}

@@ -31,6 +31,8 @@ function nfpKeyInfo(k){const d=k.slice(6,20);const cpf=d.startsWith('000')&&nfpC
 function nfpUpperRun(line){const toks=String(line).replace(/([A-Z])!(?=[A-Z\s]|$)/g,'$1I').split(/\s+/);let best=[],cur=[];
  for(const t of toks){if(/^[A-ZÀ-Ú0-9&.,'\-\/]+$/.test(t)&&/[A-ZÀ-Ú]/.test(t)||(cur.length&&/^(E|DE|DA|DO|DOS|DAS|&|-)$/.test(t))){cur.push(t);}else{if(cur.length>best.length)best=cur;cur=[];}}
  if(cur.length>best.length)best=cur;while(best.length&&/^(E|DE|DA|DO|DOS|DAS|&|-)$/.test(best[best.length-1]))best.pop();return best.join(' ');}
+/* modalidade do frete (campo modFrete da NF-e) */
+const NFP_FRETE={'0':'CIF — por conta do emitente','1':'FOB — por conta do destinatário','2':'Terceiros','3':'CIF — próprio remetente','4':'FOB — próprio destinatário','9':'Sem frete'};
 const NFP_LABELS=/DOCUMENTO AUXILIAR|NOTA FISCAL|DANFE|ENTRADA|SAIDA|CHAVE DE ACESSO|N[º°O]\.?\s*\d|SERIE|FOLHA|CONSULTA|PROTOCOLO|NATUREZA|INSCRICAO|IDENTIFICACAO|RECEBIMENTO|ASSINATURA/;
 function nfpCleanName(s){return String(s??'').replace(/^[^A-Za-zÀ-ú0-9]+/,'').replace(/[^A-Za-zÀ-ú0-9.)]+$/,'').replace(/\s+/g,' ').trim();}
 function nfpBest(cands){const g=new Map();for(const c of cands){if(c.v===''||c.v==null)continue;const k=typeof c.v==='number'?c.v.toFixed(2):String(c.v);const x=g.get(k)||{v:c.v,w:0,src:[]};x.w+=c.w;x.src.push(c.s);g.set(k,x);}return [...g.values()].sort((a,b)=>b.w-a.w)[0]||null;}
@@ -110,10 +112,25 @@ function nfpParse(text,opts={}){
  if(!tb)warns.push('valor total não encontrado');else if(tb.w<3)warns.push('valor total confirmado por uma fonte só — confira');
  if(totalValue!=null&&itemsSum!=null&&!nfpNear(itemsSum,totalValue)&&!tc.some(c=>c.s==='total dos produtos'&&nfpNear(c.v,itemsSum)))warns.push('soma dos itens diferente do total (frete, desconto ou leitura)');
  if(dupSum!=null&&totalValue!=null&&!nfpNear(dupSum,totalValue))warns.push('soma das parcelas diferente do total da nota');
+ /* ---- transportador, placa e peso (bloco TRANSPORTADOR / VOLUMES) ---- */
+ let carrier='',plate='',netWeight=null,grossWeight=null,freightMode='';const tI=find(/TRANSPORTADOR/);
+ if(tI>=0){for(let j=tI+1;j<=tI+3&&j<L.length;j++){if(/RAZAO|SOCIAL|FRETE|PLACA DO|NOME\b|ANTT/.test(U[j]))continue;const line=L[j];
+   const pm=nfpU(line).replace(/[|\]\[]/g,' ').split(/\s+/).map(t=>t.replace(/-/g,'')).find(t=>/^[A-Z]{3}[0-9IOSB][A-Z0-9][0-9IOSB]{2}$/.test(t)&&/\d/.test(t));
+   if(pm)plate=pm.slice(0,3)+pm.slice(3).replace(/^(.)(.)(..)$/,(m,a,b2,c)=>a.replace(/[IO]/,x=>x==='I'?'1':'0')+b2+c.replace(/I/g,'1').replace(/O/g,'0'));
+   const fm=nfpU(line).match(/\b([0-49])\s*[-–]\s*(EMIT|DEST|REM|TERC|SEM|PROP|CONTA)/)||nfpU(line).match(/\b(EMITENTE|DESTINAT|REMETENTE|TERCEIRO|SEM FRETE|SEM OCORR)/);
+   if(fm){const k=/^\d$/.test(fm[1])?fm[1]:{EMITENTE:'0',REMETENTE:'0',DESTINAT:'1',TERCEIRO:'2','SEM FRETE':'9','SEM OCORR':'9'}[fm[1]];freightMode=NFP_FRETE[k]||'';}
+   const cut=line.search(/\s\d\s*-\s*[A-Za-z]|\s\(?\d\)?\s*(?:EMIT|DEST|REM|TERC|SEM|PROP|CONTA)/i);let nm=cut>0?line.slice(0,cut):line;if(pm){const k=nfpU(nm).indexOf(pm.slice(0,3));if(k>0)nm=nm.slice(0,k);}
+   carrier=nfpCleanName(nm.replace(/[|\]]/g,' '));if(carrier&&!/[A-Za-z]{3}/.test(carrier))carrier='';break;}
+  const wI=find(/PESO\s*LIQUIDO|PESO\s*BRUTO/,tI);if(wI>=0&&wI-tI<=8&&L[wI+1]){const u=U[wI];const vals=nfpMoney(L[wI+1]);const liqLast=/PESO\s*LIQUIDO\s*$/.test(u.trim())||u.lastIndexOf('LIQUIDO')>u.lastIndexOf('BRUTO');
+   if(vals.length){if(liqLast)netWeight=vals[vals.length-1];if(vals.length>=2&&liqLast)grossWeight=vals[vals.length-2];}}}
  checks.items=items.length>0;
  const ok=checks.key&&checks.total&&checks.date&&checks.items&&!!(supplierName||emitDoc)&&!warns.some(w=>/não bate|diferente|não confere|com erro/.test(w));
- return {header:{accessKey:key,number,series,issueDate,supplierName,supplierDoc:emitDoc,supplierDocFormatted:nfpFmtDoc(emitDoc),destName,destDoc,totalValue,itemsCount:items.length,nature},
+ return {header:{accessKey:key,number,series,issueDate,supplierName,supplierDoc:emitDoc,supplierDocFormatted:nfpFmtDoc(emitDoc),destName,destDoc,totalValue,itemsCount:items.length,nature,carrier,plate,netWeight,grossWeight,freightMode},
   items,dups,checks,warns,ok,nameCandidates:emitNames.map(x=>x.v),keyCandidates:keys};}
 /* duplicatas do XML (cobr/dup), para gerar contas a pagar / receber das notas em XML */
 function nfpDupsFromXml(text){try{const doc=new DOMParser().parseFromString(String(text),'application/xml');return [...doc.getElementsByTagName('dup')].map(d=>({n:d.getElementsByTagName('nDup')[0]?.textContent||'',venc:(d.getElementsByTagName('dVenc')[0]?.textContent||'').slice(0,10),valor:Number(d.getElementsByTagName('vDup')[0]?.textContent)||0}));}catch{return [];}}
+/* transportador, placa e peso líquido do XML */
+function nfpTranspFromXml(text){try{const doc=new DOMParser().parseFromString(String(text),'application/xml');const g=(el,t)=>el?.getElementsByTagName(t)[0]?.textContent||'';const tr=doc.getElementsByTagName('transp')[0];if(!tr)return {};
+ const vols=[...tr.getElementsByTagName('vol')];const pl=vols.reduce((a,v)=>a+(Number(g(v,'pesoL'))||0),0);
+ return {freightMode:NFP_FRETE[g(tr,'modFrete')]||'',carrier:g(tr.getElementsByTagName('transporta')[0],'xNome'),plate:(g(tr.getElementsByTagName('veicTransp')[0],'placa')||'').toUpperCase(),netWeight:pl||null};}catch{return {};}}
 if(typeof module!=='undefined')module.exports={nfpParse,nfpKeyOk,nfpCpfOk,nfpCnpjOk,nfpFindKeys,nfpKeyInfo};
