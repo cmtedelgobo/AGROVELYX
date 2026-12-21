@@ -27,7 +27,7 @@ function uid(){return 'AGV-'+Date.now().toString(36).toUpperCase()+'-'+(++data.s
 function localNow(){return new Date().toISOString().slice(0,16)}
 function strDate(v){if(!v)return '—';let d=new Date(v);return Number.isNaN(+d)?v:d.toLocaleString('pt-BR')}
 function section(t,sub=''){return `<div class="section-heading"><h2>${esc(t)}</h2>${sub}</div>`}
-function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">AGROVELYX SUÍNOS · VERSÃO 3.0.3.3</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
+function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">AGROVELYX SUÍNOS · VERSÃO 3.0.3.4</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
 function btn(label,action,cls='secondary-button'){return `<button type="button" class="${cls}" data-action="${action}">${label}</button>`}
 function actions(){return `<div class="action-tools"><span class="offline-tag" id="net-state"></span></div>`}
 const content=document.getElementById('content'),nav=document.getElementById('nav');

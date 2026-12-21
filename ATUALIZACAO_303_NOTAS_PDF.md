@@ -169,3 +169,20 @@ Em **Fábrica de Ração › Fornecedores da fábrica**:
 **Correção:** com "Dar entrada no estoque" marcado, a importação de PDF agora lança uma nota por vez. Lançar várias notas ao mesmo tempo podia cadastrar o mesmo fornecedor novo duas vezes (foi o que duplicou o "SIDNEI ALBERTI E OUTROS").
 
 Arquivo novo: `public/fornecedores.js`. Rodapé: **Versão 3.0.3.3**. Sem SQL.
+
+---
+
+# 3.0.3.4: CPF e admissão dos colaboradores (RH)
+
+**RH › Colaboradores › Importar colaboradores (Excel/CSV)** agora lê também **CPF**, **PIS** e **Admissão**. Use a planilha RELAÇÃO.xlsx, com as colunas Nome | CPF | Admissão.
+
+- **CPF:** os zeros à esquerda são recompostos (ex.: 6429309967 vira 064.293.099-67) e o CPF é conferido. Se for inválido, não é gravado e aparece um aviso.
+- **Admissão:** aceita 28/10/2025, 2025-10-28 ou data do Excel.
+- **Como acha quem já existe:** pela matrícula, pelo **CPF** ou pelo nome. Se o cadastro ainda não tem CPF e o nome é **parecido** (por exemplo, "Vivian Dzulinski" × "VIVIAN GABRIELY DZULINSKI"), o sistema atualiza esse cadastro, mantém o nome que já estava e mostra "nome parecido: …" na prévia para você conferir.
+- Quem não existe entra como **Novo**. Campo vazio na planilha não apaga nada do que já está cadastrado.
+
+**Ponto (Carregar arquivo AFD):** quando nenhum CPF/PIS do arquivo está nos cadastros, a prévia agora explica o motivo e o que fazer, em vez de deixar o botão Confirmar apagado sem dizer nada.
+
+**Teste com a RELAÇÃO.xlsx:** 54 colaboradores, todos com CPF válido. Os 14 CPFs do arquivo AFD de 20 e 21/12 estão na lista. Depois de importar, carregue de novo o mesmo AFD: as 26 marcações devem ser identificadas.
+
+Arquivos a mais nesta versão: `public/v26.js` e `public/rh.js`. Rodapé: **Versão 3.0.3.4**. Sem SQL.
