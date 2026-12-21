@@ -6,7 +6,7 @@ const MENU=[
  ['Operacional','animal',['Cio','Cobertura','Gestação','Parto','Maternidade','Pré-creche','Creche','Desmame','Recria','AVA','Terminação','Lotes e movimentações','PIA — Prontuário Individual']],
  ['Fábrica de Ração','factory',['Compra de ingredientes','Matérias-primas','Formulações','Ordens de produção','Consumo por lote','Silos','Custos e rastreabilidade']],
  ['Financeiro','wallet',['Contas a pagar','Contas a receber','Fluxo de caixa','Centro de custos','DRE','Planejamento']],
- ['Comercial','boxes',['Clientes','Fornecedores','Vendas de animais','Pedidos','Contratos','Logística']],
+ ['Comercial','boxes',['Clientes','Fornecedores','Vendas de animais','Outras receitas','Pedidos','Contratos','Logística']],
  ['RH','users',['Colaboradores','Cargos e setores','Escalas','Férias e ausências','Treinamentos','Atividades da equipe']],
  ['Gestão','chart',['Indicadores zootécnicos','Custos por lote','Conversão alimentar','Metas e relatórios','Mapa produtivo','Central de aprovações','Central de sincronização']],
  ['Sanidade e Biossegurança','shield',['Vacinação','Medicamentos','Tratamentos','Mortalidade','Protocolos','Controle de acesso','Vazio sanitário']],
@@ -27,7 +27,7 @@ function uid(){return 'AGV-'+Date.now().toString(36).toUpperCase()+'-'+(++data.s
 function localNow(){return new Date().toISOString().slice(0,16)}
 function strDate(v){if(!v)return '—';let d=new Date(v);return Number.isNaN(+d)?v:d.toLocaleString('pt-BR')}
 function section(t,sub=''){return `<div class="section-heading"><h2>${esc(t)}</h2>${sub}</div>`}
-function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">AGROVELYX SUÍNOS · VERSÃO 2.6</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
+function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">AGROVELYX SUÍNOS · VERSÃO 3.0.2</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
 function btn(label,action,cls='secondary-button'){return `<button type="button" class="${cls}" data-action="${action}">${label}</button>`}
 function actions(){return `<div class="action-tools"><span class="offline-tag" id="net-state"></span></div>`}
 const content=document.getElementById('content'),nav=document.getElementById('nav');
@@ -77,6 +77,7 @@ Object.assign(SCHEMAS,{
  'Fornecedores':[F.text('Nome / razão social',true),F.text('CNPJ / CPF'),F.text('Telefone'),F.text('E-mail'),F.text('Categoria'),F.text('Contato principal'),F.area('Observações')],
  'Clientes':[F.text('Nome / razão social',true),F.text('CNPJ / CPF'),F.text('Telefone'),F.text('E-mail'),F.text('Endereço'),F.area('Observações')],
  'Pedidos':[F.text('Número do pedido',true),F.text('Cliente'),F.date('Data do pedido'),F.date('Previsão de entrega'),F.number('Valor (R$)'),F.select('Situação',['Rascunho','Aprovado','Entregue','Cancelado']),F.text('Responsável'),F.area('Itens e observações')],
+ 'Outras receitas':[F.select('Categoria',['Madeira de eucalipto','Esterco / biofertilizante','Sucata','Arrendamento','Outros']),F.text('Descrição',true),F.date('Data da venda'),F.text('Cliente / comprador'),F.number('Quantidade'),F.select('Unidade',['m³','st (metro estéreo)','tonelada','unidade','carga']),F.number('Valor unitário (R$)'),F.number('Valor (R$)'),F.text('Nota fiscal'),F.text('Chave de acesso'),F.text('Documento do comprador'),F.select('Forma de pagamento',['PIX','Boleto','Transferência','Dinheiro','Cheque','Outro']),F.select('Situação',['Em aberto','Recebido','Cancelado']),F.text('Centro de custo'),F.area('Observações')],
  'Logística':[F.text('Romaneio / carga',true),F.text('Motorista'),F.text('Placa do veículo'),F.text('Origem'),F.text('Destino'),F.date('Data de saída'),F.number('Quantidade de animais'),F.number('Peso total (kg)'),F.text('NF-e / CT-e / GTA'),F.area('Documentos e observações')],
  'Almoxarifado':[F.text('Item / material',true),F.text('Código'),F.text('Depósito'),F.number('Quantidade'),F.text('Unidade'),F.number('Custo unitário (R$)'),F.text('Responsável'),F.area('Observações')],
  'Equipamentos':[F.text('Código patrimonial',true),F.text('Equipamento'),F.text('Localização'),F.text('Marca / modelo'),F.date('Aquisição'),F.text('Responsável'),F.select('Situação',['Ativo','Em manutenção','Inativo']),F.area('Observações')],
@@ -103,6 +104,7 @@ const MODULE_VIEWS={
  'Consumo por lote':{subtitle:'Consumo registrado e alimentação estimada no PIA',kind:'feed',metrics:['Lançamentos','Consumo (kg)','Último consumo'],steps:['Selecione lote, ração e período','Informe quantidade e método de medição','Registre responsável pelo fornecimento']},
  'Silos':{subtitle:'Capacidade, abastecimento e histórico dos silos',kind:'feed',metrics:['Silos / registros','Abastecimentos','Última movimentação'],steps:['Identifique silo e capacidade','Registre entradas e saídas','Verifique saldos no estoque após integração']},
  'Contas a pagar':{subtitle:'Vencimentos, fornecedores e pagamentos',kind:'finance',metrics:['Títulos','Total lançado (R$)','Próximo vencimento'],steps:['Informe fornecedor e documento','Defina vencimento e centro de custo','Encaminhe para conferência e pagamento']},
+ 'Outras receitas':{subtitle:'Vendas que não são de animais: madeira de eucalipto, esterco, sucata e outras receitas da granja',kind:'finance',metrics:['Lançamentos','Total lançado (R$)','Último lançamento'],steps:['Escolha a categoria (ex.: Madeira de eucalipto)','Informe comprador, quantidade e valor total','Marque como Recebido quando o dinheiro entrar']},
  'Contas a receber':{subtitle:'Recebíveis, clientes e vencimentos',kind:'finance',metrics:['Títulos','Total lançado (R$)','Próximo vencimento'],steps:['Selecione cliente','Informe valor e vencimento','Registre recebimentos pelo financeiro']},
  'DRE':{subtitle:'Resultados econômicos por granja e período',kind:'finance',metrics:['Registros','Resultado apurado','Última referência'],steps:['Defina o período','Confira receitas e custos','Valide o fechamento mensal']},
  'Escalas':{subtitle:'Planejamento de turnos, equipes e setores',kind:'people',metrics:['Escalas','Colaboradores informados','Última escala'],steps:['Selecione colaborador e setor','Defina turno e período','Confirme o encarregado']},
@@ -180,3 +182,42 @@ document.addEventListener('click',e=>{if(e.target.closest('#logout-user'))logout
 
 async function changePassword(){const current=prompt('Senha atual:');if(current===null)return;const next=prompt('Nova senha (mínimo 12 caracteres):');if(next===null)return;const confirmNext=prompt('Repita a nova senha:');if(next!==confirmNext)return notify('As senhas não coincidem.',true);try{await api('/api/change-password',{method:'POST',body:JSON.stringify({oldPassword:current,newPassword:next})});notify('Senha alterada. As demais sessões foram encerradas.')}catch(e){notify(e.message,true)}}
 document.addEventListener('click',e=>{if(e.target.closest('#change-password'))changePassword()});
+
+/* 3.0.2 · Outras receitas: valor total = quantidade × valor unitário (pode ser alterado à mão) */
+document.addEventListener('input',e=>{if(typeof page==='undefined'||page!=='Outras receitas')return;const f=e.target.closest&&e.target.closest('form');if(!f)return;const q=f.querySelector('[name="Quantidade"]'),u=f.querySelector('[name="Valor unitário (R$)"]'),t=f.querySelector('[name="Valor (R$)"]');if(!q||!u||!t||e.target===t)return;if(e.target!==q&&e.target!==u)return;const n=Number(q.value)*Number(u.value);if(n>0&&(!t.value||t.dataset.auto==='1')){t.value=Math.round(n*100)/100;t.dataset.auto='1';}},true);
+/* 3.0.2 · Outras receitas já abre com Madeira de eucalipto e Situação Em aberto */
+{const _agvOpenModal=openModal;openModal=function(entity,id=''){_agvOpenModal(entity,id);if(entity==='Outras receitas'&&!id){const f=document.getElementById('record-form');const set=(n,v)=>{const el=f?.querySelector(`[name="${n}"]`);if(el&&!el.value)el.value=v;};set('Categoria','Madeira de eucalipto');set('Situação','Em aberto');set('Data da venda',new Date().toISOString().slice(0,10));}};}
+
+/* ===================== 3.0.2 · Outras receitas: identificar pelo texto e importar o XML da NF-e =====================
+   Sem IA paga: a categoria vem de palavras-chave da descrição (ou dos produtos da nota) e o resto sai do próprio XML. */
+const AGV_REC_RULES=[['Madeira de eucalipto',/EUCALIPT|MADEIRA|LENHA|TORA|TORETE|CAVACO|ESTEREO|MOIRAO|MOURAO|ESCORA|POSTE|SERRAGEM|PINUS/],
+ ['Esterco / biofertilizante',/ESTERCO|DEJETO|BIOFERTIL|ADUBO ORGANICO|CAMA DE|COMPOSTO ORGANICO|CHORUME|DIGESTATO/],
+ ['Sucata',/SUCATA|FERRO VELHO|METAL|ALUMINIO|COBRE|BATERIA USADA|PNEU USADO/],
+ ['Arrendamento',/ARRENDAMENTO|ALUGUEL|LOCACAO|PASTAGEM|PASTOREIO/]];
+const agvNorm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function agvRecCategory(text){const t=agvNorm(text);for(const [c,re] of AGV_REC_RULES)if(re.test(t))return c;return '';}
+function agvRecUnit(u){const k=agvNorm(u).replace(/[^A-Z0-9]/g,'');if(/^(M3|MT3|METROCUBICO)$/.test(k))return 'm³';if(/^(ST|EST|ESTEREO|MST)$/.test(k))return 'st (metro estéreo)';if(/^(T|TN|TON|TONELADA|TO)$/.test(k))return 'tonelada';if(/^(CG|CARGA|VIAGEM)$/.test(k))return 'carga';return 'unidade';}
+/* categoria muda sozinha enquanto a pessoa não escolher outra à mão */
+document.addEventListener('change',e=>{if(e.target?.name==='Categoria'&&e.target.closest('#record-form'))e.target.dataset.manual='1';},true);
+document.addEventListener('input',e=>{if(typeof page==='undefined'||page!=='Outras receitas'||e.target?.name!=='Descrição')return;const f=e.target.closest('#record-form');const c=f?.querySelector('[name="Categoria"]');if(!c||c.dataset.manual)return;const g=agvRecCategory(e.target.value);c.value=g||'Outros';c.dataset.auto='1';},true);
+let agvRecXml=[];
+function agvRecInject(){const main=document.querySelector('.module-main');if(!main||document.getElementById('agv-rec-xml'))return;
+ main.insertAdjacentHTML('afterbegin',`<div class="notice" id="agv-rec-xml"><b>Venda com nota?</b> Suba o XML da NF-e de saída: o sistema preenche comprador, data, número, quantidade e valor, e identifica a categoria pelos produtos da nota. Sem nota, é só escrever a descrição: a categoria aparece sozinha. <button type="button" class="secondary-button" data-agvrec="xml">Importar XML da NF-e</button></div>`);}
+document.addEventListener('DOMContentLoaded',()=>{const r0=renderRecords;renderRecords=function(){const out=r0.apply(this,arguments);if(page==='Outras receitas')agvRecInject();return out;};});
+async function agvRecPick(){const i=document.createElement('input');i.type='file';i.accept='.xml';i.multiple=true;i.onchange=async()=>{agvRecXml=[];const have=new Set(val('Outras receitas').map(r=>String(r['Chave de acesso']||'')).filter(Boolean));const farm=(data.records['Dados da granja']||[])[0]||{};const farmDoc=String(farm.CNPJ||farm['CPF/CNPJ']||'').replace(/\D/g,'');
+ for(const f of i.files){try{if(f.size>700000)throw Error('XML maior que 700 KB');const nf=v24ParseNFe(await f.text(),f.name);const h=nf.header;const its=nf.items;
+   const cfops=its.map(x=>String(x.cfop||''));const entrada=cfops.length&&cfops.every(c=>/^[123]/.test(c));
+   const one=its.length===1?its[0]:null;const desc=its.map(x=>x.description).filter(Boolean);
+   const rec={Categoria:agvRecCategory(desc.join(' '))||'Outros',Descrição:desc.slice(0,3).join(' + ')+(desc.length>3?` + ${desc.length-3} item(ns)`:''),'Data da venda':h.issueDate,'Cliente / comprador':h.destName||'',Quantidade:one?one.quantity:'',Unidade:one?agvRecUnit(one.unit):'','Valor unitário (R$)':one?one.unitValue:'','Valor (R$)':h.totalValue||its.reduce((a,x)=>a+x.totalValue,0),'Nota fiscal':h.number?`${h.number}${h.series?'/'+h.series:''}`:'',Situação:'Em aberto','Chave de acesso':h.accessKey,'Documento do comprador':h.destDoc||'',Observações:`Importado do XML ${f.name}`};
+   const warn=[];if(have.has(h.accessKey))warn.push('nota já lançada');if(entrada)warn.push('CFOP de entrada: parece nota de compra, não de venda');if(farmDoc&&h.supplierDoc&&h.supplierDoc!==farmDoc)warn.push('o emitente não é a granja');
+   agvRecXml.push({rec,warn,dup:have.has(h.accessKey),file:f.name});}catch(err){notify(`${f.name}: ${err.message}`,true);}}
+ if(agvRecXml.length)agvRecPreview();};i.click();}
+function agvRecPreview(){const cats=['Madeira de eucalipto','Esterco / biofertilizante','Sucata','Arrendamento','Outros'];const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ document.getElementById('agv-rec-modal')?.remove();document.body.insertAdjacentHTML('beforeend',`<div class="modal-overlay" id="agv-rec-modal"><section class="editor-modal" style="max-width:1000px;width:96vw"><div class="modal-head"><h2>Notas para lançar em Outras receitas</h2><button type="button" class="modal-close" data-agvrec="close" aria-label="Fechar">×</button></div>
+ <div class="table-scroll" style="padding:16px 24px"><table class="data-table"><thead><tr><th></th><th class="v25-nw">Nota</th><th>Data</th><th>Comprador</th><th>Descrição</th><th>Qtde</th><th>Valor</th><th>Categoria</th></tr></thead><tbody>${agvRecXml.map((x,i)=>{const r=x.rec;return `<tr><td><input type="checkbox" data-agvrec-on="${i}" ${x.dup?'':'checked'}></td><td class="v25-nw">${esc(r["Nota fiscal"])}${x.warn.length?`<small style="display:block;color:#a15c07">⚠ ${esc(x.warn.join('; '))}</small>`:''}</td><td class="v25-nw">${esc(String(r['Data da venda']).split('-').reverse().join('/'))}</td><td>${esc(r['Cliente / comprador'])}</td><td>${esc(r.Descrição)}</td><td class="v25-nw">${r.Quantidade!==''?esc(Number(r.Quantidade).toLocaleString('pt-BR'))+' '+esc(r.Unidade):'—'}</td><td class="v25-nw">${money(r['Valor (R$)'])}</td><td><select data-agvrec-cat="${i}">${cats.map(c=>`<option ${c===r.Categoria?'selected':''}>${c}</option>`).join('')}</select></td></tr>`;}).join('')}</tbody></table></div>
+ <p class="muted" style="padding:0 24px">A categoria foi identificada pelos produtos da nota. Confira e troque se precisar. Depois de lançada, cada receita pode ser editada normalmente.</p>
+ <div style="display:flex;gap:10px;justify-content:flex-end;padding:0 24px 22px"><button type="button" class="secondary-button" data-agvrec="close">Cancelar</button><button type="button" class="primary-button" data-agvrec="save">Lançar receitas marcadas</button></div></section></div>`);}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-agvrec]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.agvrec;
+ if(a==='xml')return agvRecPick();if(a==='close'){document.getElementById('agv-rec-modal')?.remove();return;}
+ if(a==='save'){const m=document.getElementById('agv-rec-modal');const pick=agvRecXml.map((x,i)=>({...x,on:m.querySelector(`[data-agvrec-on="${i}"]`)?.checked,cat:m.querySelector(`[data-agvrec-cat="${i}"]`)?.value})).filter(x=>x.on);if(!pick.length)return notify('Marque pelo menos uma nota.',true);
+  b.disabled=true;let n=0;try{for(const x of pick){await storeSpecial('Outras receitas',{...x.rec,Categoria:x.cat,'Registrado por':sessionUser?.username||''});n++;}m.remove();agvRecXml=[];render();notify(`${n} receita(s) lançada(s) a partir do XML.`);}catch(err){b.disabled=false;notify(err.message,true);}}},true);

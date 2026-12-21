@@ -1,0 +1,4 @@
+-- 3.0.2 · coletor automático do relógio de ponto (as tabelas também são criadas sozinhas no primeiro uso)
+CREATE TABLE IF NOT EXISTS agv30_ponto_coletor(id TEXT PRIMARY KEY,organization_id TEXT NOT NULL,farm_id TEXT NOT NULL,relogio_id TEXT,relogio_nome TEXT,token_hash TEXT NOT NULL UNIQUE,created_by TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,last_seen_at TEXT,last_nsr INTEGER NOT NULL DEFAULT 0,last_ip TEXT,active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS agv30_ponto_afd(id TEXT PRIMARY KEY,organization_id TEXT NOT NULL,farm_id TEXT NOT NULL,coletor_id TEXT NOT NULL,relogio_nome TEXT,received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,lines INTEGER NOT NULL DEFAULT 0,nsr_from INTEGER,nsr_to INTEGER,content TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pendente',imported_at TEXT,imported_by TEXT,import_id TEXT,summary TEXT);
+CREATE INDEX IF NOT EXISTS idx_agv30_afd_scope ON agv30_ponto_afd(farm_id,status,received_at);

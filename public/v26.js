@@ -93,38 +93,33 @@ const v26Stamp=(old={})=>{const now=new Date().toISOString();return {_id:old._id
 function v26Wide(id){document.querySelector(`#${id} .editor-modal`)?.classList.add('v231-wide');}
 
 /* ========================= Estado das telas ======================== */
-const v26S={week:v26Mon(v25Today()),sector:'Todos',text:''};
+const v26S={week:v26Mon(v25Today()),to:'',sector:'Todos',text:''};
+/* período escolhido: de v26S.week até v26S.to (padrão: a semana) */
+const v26Range=()=>{const a=v26S.week,b=v26S.to&&v26S.to>=a?v26S.to:v26Add(a,6);return [a,b>v26Add(a,61)?v26Add(a,61):b];};
 const v26R={...v25MonthRange(v25CurMonth()),month:v25CurMonth(),sector:'Todos',text:''};
 const v26C={sector:'Todos',text:'',removed:false};
 function v26Visible(sector,text){const q=v25N(text);return v26Staff().filter(e=>(sector==='Todos'||v26Sector(e)===sector)&&(!q||v25N(e['Nome completo']+' '+(e.Cargo||'')).includes(q)));}
 function v26SectorTabs(cur,attr){return `<div class="v24-tabs">${['Todos',...v26Sectors()].map(s=>`<button type="button" class="${cur===s?'active':''}" data-v26="${attr}" data-sector="${esc(s)}">${s==='Todos'?'Todos os setores':esc(s)}</button>`).join('')}</div>`;}
 
 /* ===================== Tela 1 — Escala da semana =================== */
-function v26WeekPage(){const s=v26S,days=v26Days(s.week,v26Add(s.week,6)),staff=v26Visible(s.sector,s.text);
+function v26WeekPage(){const s=v26S,[rA,rB]=v26Range(),days=v26Days(rA,rB),nd=days.length,staff=v26Visible(s.sector,s.text);
  const sectors=[...new Set(staff.map(v26Sector))].sort((a,b)=>a==='Sem setor'?1:b==='Sem setor'?-1:a.localeCompare(b,'pt-BR'));
  const all=v26Staff(),noPat=all.filter(e=>!v26CurrentPattern(e)).length;
  content.innerHTML=shellHero('Escala da semana','Escala 5x2 por setor: cada colaborador trabalha 5 dias e folga 2. Filtre a semana, busque o colaborador, veja os próximos 60 dias e envie pelo WhatsApp.','RH / Escalas')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-v26="autoOpen">⚙ Gerar escala automática</button><button type="button" class="secondary-button" data-v26="pattern">+ Definir escala</button><button type="button" class="secondary-button" data-v26="import">Importar colaboradores (Excel/CSV)</button><button type="button" class="secondary-button" data-v26="weekXlsx">Baixar Excel</button><button type="button" class="secondary-button" data-v26="weekCsv">Baixar CSV</button></div>
  ${!all.length?'<div class="notice">Nenhum colaborador cadastrado ainda. Use <b>Importar colaboradores</b> (planilha com Nome, Cargo, Setor e Telefone) ou cadastre em RH › Colaboradores.</div>':noPat?`<div class="notice">${noPat} colaborador(es) sem escala definida. <button type="button" class="table-action" data-v26="goto" data-page="Configurador de escala">Ver quem falta</button></div>`:''}
  <section class="panel v25-filters">
-  <div class="v26-weeknav"><button type="button" class="secondary-button" data-v26="week" data-n="-7">◀ Semana anterior</button><label class="field"><span>Semana de</span><input type="date" id="v26-week" value="${esc(s.week)}"></label><button type="button" class="secondary-button" data-v26="week" data-n="7">Próxima semana ▶</button><button type="button" class="secondary-button" data-v26="week" data-n="0">Esta semana</button><strong class="v26-weeklabel">${v25BR(days[0])} a ${v25BR(days[6])}</strong></div>
+  <div class="v26-weeknav"><button type="button" class="secondary-button" data-v26="week" data-n="-1">◀ Anterior</button><label class="field"><span>De</span><input type="date" id="v26-week" value="${esc(rA)}"></label><label class="field"><span>Até</span><input type="date" id="v26-to" value="${esc(rB)}" min="${esc(rA)}"></label><button type="button" class="secondary-button" data-v26="week" data-n="1">Próximo ▶</button><button type="button" class="secondary-button" data-v26="week" data-n="0">Esta semana</button><button type="button" class="secondary-button" data-v26="week" data-n="next">Próxima semana</button><strong class="v26-weeklabel">${v25BR(rA)} a ${v25BR(rB)} · ${nd} dia(s)</strong></div>
   ${v26SectorTabs(s.sector,'sector')}
   <label class="field"><span>Buscar colaborador</span><input type="search" id="v26-text" value="${esc(s.text)}" placeholder="Nome ou cargo"></label>
  </section>
- ${sectors.map(sec=>{const people=staff.filter(e=>v26Sector(e)===sec);const grid=people.map(e=>days.map(d=>v26WeekDay(e,d)));
+ ${sectors.map(sec=>{const people=staff.filter(e=>v26Sector(e)===sec);const grid=people.map(e=>days.map(d=>v26Day(e,d)));
   const working=days.map((d,i)=>grid.filter(g=>g[i].kind==='work').length);
   return `<section class="panel"><div class="v26-sec-head"><h3>${esc(sec)} · ${people.length} colaborador(es)</h3><span class="v26-sec-btns"><button type="button" class="secondary-button" data-v26="printSector" data-sector="${esc(sec)}">Imprimir escala e termo de adesão</button><button type="button" class="secondary-button" data-v26="bulk" data-sector="${esc(sec)}">Escala do setor (distribuir folgas)</button></span></div>
   <div class="table-scroll"><table class="data-table v26-week"><thead><tr><th>Colaborador</th>${days.map(d=>`<th class="${v26Dow(d)===0?'v26-sun':''}">${V26_DOW[v26Dow(d)]}<small>${v26DM(d)}</small></th>`).join('')}<th>Horas</th><th>Ações</th></tr></thead><tbody>
-  ${people.map((e,i)=>{const p=v26CurrentPattern(e);const min=grid[i].reduce((a,x)=>a+x.min,0);return `<tr><td><b>${esc(e['Nome completo'])}</b><small>${esc(e.Cargo||'Sem cargo')}</small></td>${grid[i].map(x=>`<td class="v26-c${x.afast?' v26-c-afast':''}" ${x.afast?`title="${esc(x.label)}"`:''}>${v26Cell(x)}</td>`).join('')}<td class="v25-num">${min?v26H(min):'—'}</td>
+  ${people.map((e,i)=>{const p=v26CurrentPattern(e);const min=grid[i].reduce((a,x)=>a+x.min,0);return `<tr><td><b>${esc(e['Nome completo'])}</b><small>${esc(e.Cargo||'Sem cargo')}</small></td>${grid[i].map(x=>`<td class="v26-c">${v26Cell(x)}</td>`).join('')}<td class="v25-num">${min?v26H(min):'—'}</td>
    <td class="v25-nw"><button type="button" class="table-action" data-v26="view" data-id="${esc(e._id)}">Ver escalas</button> <button type="button" class="table-action v26-wa" data-v26="wa" data-id="${esc(e._id)}">WhatsApp</button> <button type="button" class="table-action" data-v26="pattern" data-emp="${esc(e._id)}" data-id="${esc(p?._id||'')}">${p?'Editar escala':'Definir escala'}</button></td></tr>`;}).join('')}
   </tbody><tfoot><tr><th>Trabalhando</th>${working.map(n=>`<th class="${n===0&&people.length?'v26-zero':''}">${n}</th>`).join('')}<th></th><th></th></tr></tfoot></table></div></section>`;}).join('')||`<section class="panel"><p class="muted">${all.length?'Nenhum colaborador com esses filtros.':'Sem colaboradores.'}</p></section>`}`;}
-
-/* 3.0.2: na Escala da semana, afastados em vermelho — quem está com Situação "Afastado" no cadastro
-   e os dias de atestado, afastamento ou licença lançados em Férias e ausências. Não contam em "Trabalhando". */
-const V26_AFAST_RE=/afast|atestad|licen/i;
-function v26WeekDay(e,d){const x=v26Day(e,d);if(x.kind==='aus'&&V26_AFAST_RE.test(x.label))return {...x,afast:true};
- if(e.Situação==='Afastado'&&x.kind!=='aus')return {kind:'aus',label:'Afastado'+(e['Situação na folha']?': '+e['Situação na folha']:''),min:0,afast:true};return x;}
-document.head.insertAdjacentHTML('beforeend','<style>.v26-week td.v26-c-afast{background:#fbd5d5}.v26-week td.v26-c-afast .v26-aus{background:#dc2626;color:#fff}</style>');
 
 /* ===================== Tela 2 — Configurador de escala ================= */
 function v26ListPage(){const c=v26C,q=v25N(c.text);
@@ -136,6 +131,9 @@ function v26ListPage(){const c=v26C,q=v25N(c.text);
  content.innerHTML=shellHero('Configurador de escala','Escala de cada colaborador (horário, almoço e folgas) e os ajustes de dias específicos. Edite ou remova quando precisar.','RH / Escalas')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-v26="autoOpen">⚙ Gerar escala automática</button><button type="button" class="secondary-button" data-v26="pattern">+ Definir escala</button><button type="button" class="secondary-button" data-v26="adjust">+ Ajuste de dia (troca, folga extra, falta)</button></div>
  <section class="panel v25-filters">${v26SectorTabs(c.sector,'csector')}<div class="v25-filter-grid"><label class="field"><span>Buscar colaborador</span><input type="search" id="v26-ctext" value="${esc(c.text)}" placeholder="Nome ou cargo"></label><label class="v25-check"><input type="checkbox" id="v26-removed" ${c.removed?'checked':''}> Mostrar removidas</label></div></section>
+ ${(()=>{const secs=[...new Set(v26Visible(c.sector,c.text).map(v26Sector))].sort((a,b)=>a==='Sem setor'?1:b==='Sem setor'?-1:a.localeCompare(b,'pt-BR'));if(!secs.length)return '';
+  return `<section class="panel"><h3>Setores (${secs.length})</h3><div class="table-scroll"><table class="data-table v26-sectbl"><thead><tr><th>Setor</th><th>Pessoas</th><th>Com escala</th><th>Horário</th><th></th></tr></thead><tbody>${secs.map(sec=>{const ppl=v26Staff().filter(e=>v26Sector(e)===sec);const withP=ppl.filter(e=>v26CurrentPattern(e));const hs=[...new Set(withP.map(e=>{const p=v26CurrentPattern(e);return p.Modo==='12x36'?'12x36':`${p.Entrada}–${p.Saída}`;}))];
+   return `<tr><td><b>${esc(sec)}</b></td><td>${ppl.length}</td><td>${withP.length===ppl.length?withP.length:`<span class="v26-aus">${withP.length}</span>`}</td><td>${esc(hs.slice(0,3).join(' · ')||'—')}</td><td class="v25-nw"><button type="button" class="table-action" data-v26="bulk" data-sector="${esc(sec)}">✎ Editar</button> <button type="button" class="table-action" data-v26="viewSector" data-sector="${esc(sec)}">👁 Ver</button> <button type="button" class="table-action" data-v26="printSector" data-sector="${esc(sec)}">🖨 Imprimir</button></td></tr>`;}).join('')}</tbody></table></div></section>`;})()}
  ${missing.length?`<section class="panel"><h3>Sem escala definida (${missing.length})</h3><div class="v26-chips">${missing.map(e=>`<button type="button" class="table-action" data-v26="pattern" data-emp="${esc(e._id)}">${esc(e['Nome completo'])} · ${esc(v26Sector(e))}</button>`).join('')}</div></section>`:''}
  <section class="panel"><h3>Escalas (${pats.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Colaborador</th><th>Setor</th><th>Vigência</th><th>Horário</th><th>Almoço</th><th>Folgas</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
  ${pats.map(p=>{const e=v26Emp(p['Colaborador ID']);const rem=p.Situação==='Removida';const st=rem?'Removida':p.Término&&p.Término<t?'Encerrada':p.Início>t?'Futura':'Em vigor';
@@ -203,7 +201,7 @@ function v26Message(emp,from,to,o={}){const cfg=v26Config();const tpl=o.tpl??(cf
  let out=tpl;for(const [k,v] of Object.entries(map))out=out.split(k).join(v);
  if(!String(imp).trim())out=out.replace(/\n*⚠️\s*IMPORTANTE:?\s*$/,'');return out.trim();}
 function v26Phone(t){let d=String(t||'').replace(/\D/g,'');if(!d)return '';d=d.replace(/^0+/,'');if(d.length===10||d.length===11)d='55'+d;return d;}
-function v26WaPeriod(kind,from,to){const t=v25Today();if(kind==='week')return [v26S.week,v26Add(v26S.week,6)];if(kind==='custom')return [from||t,to||v26Add(t,6)];const n=Number(kind)||7;return [t,v26Add(t,n-1)];}
+function v26WaPeriod(kind,from,to){const t=v25Today();if(kind==='week')return v26Range();if(kind==='custom')return [from||t,to||v26Add(t,6)];const n=Number(kind)||7;return [t,v26Add(t,n-1)];}
 function v26Wa(id,from,to){const e=v26Emp(id);if(!e)return;v25Close('v26-view');
  const kind=from&&to?'custom':(v26Config()['Período padrão']||'week');const [f,t]=v26WaPeriod(kind,from,to);
  v25Modal('v26-wa','Enviar escala pelo WhatsApp',`<form id="v26-wa-form" class="form-grid" data-id="${esc(id)}">
@@ -338,9 +336,9 @@ function v26Xlsx(sheets){const ct=sheets.map((s,i)=>`<Override PartName="/xl/wor
 function v26Csv(rows){const cell=x=>{const t=typeof x==='number'?x.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:2}):String(x??'');return /[";\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
  return new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});}
 const v26Head=(title,sub)=>[[{v:v25FarmHeader(),s:1}],[{v:title,s:2}],[{v:sub,s:2}],[{v:`Emitido em ${new Date().toLocaleString('pt-BR')}${sessionUser?.name?' por '+sessionUser.name:''} · AGROVELYX`,s:2}],null];
-function v26WeekExport(kind){const s=v26S,days=v26Days(s.week,v26Add(s.week,6)),staff=v26Visible(s.sector,s.text).sort((a,b)=>v26Sector(a).localeCompare(v26Sector(b),'pt-BR')||String(a['Nome completo']).localeCompare(String(b['Nome completo']),'pt-BR'));
+function v26WeekExport(kind){const s=v26S,days=v26Days(...v26Range()),staff=v26Visible(s.sector,s.text).sort((a,b)=>v26Sector(a).localeCompare(v26Sector(b),'pt-BR')||String(a['Nome completo']).localeCompare(String(b['Nome completo']),'pt-BR'));
  if(!staff.length)return notify('Nenhum colaborador para exportar com esses filtros.',true);
- const H=['Setor','Colaborador','Cargo','Telefone',...days.map(d=>`${V26_DOW[v26Dow(d)]} ${v26DM(d)}`),'Horas na semana'];
+ const H=['Setor','Colaborador','Cargo','Telefone',...days.map(d=>`${V26_DOW[v26Dow(d)]} ${v26DM(d)}`),'Horas no período'];
  const body=staff.map(e=>{const g=days.map(d=>v26Day(e,d));return [v26Sector(e),e['Nome completo'],e.Cargo||'',e.Telefone||'',...g.map(v26DayTxt),v26HDec(g.reduce((a,x)=>a+x.min,0))];});
  const file=`Escala_semana_${s.week}${s.sector!=='Todos'?'_'+v25Slug(s.sector):''}`;
  if(kind==='csv'){v25Download(v26Csv([H,...body]),file+'.csv');return notify(`CSV gerado com ${body.length} colaborador(es).`);}
@@ -421,7 +419,7 @@ const v26OldRenderRecords=renderRecords;
 renderRecords=function(){if(page==='Escala da semana'||page==='Escalas')return v26WeekPage();if(page==='Configurador de escala')return v26ListPage();if(page==='Configurações de mensagens')return v26ConfigPage();if(page==='Relatório de escalas')return v26ReportPage();return v26OldRenderRecords();};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-v26]');if(!b)return;e.stopImmediatePropagation();const a=b.dataset.v26,id=b.dataset.id;try{switch(a){
  case 'goto':group='RH';page=b.dataset.page;render();break;
- case 'week':v26S.week=b.dataset.n==='0'?v26Mon(v25Today()):v26Add(v26S.week,Number(b.dataset.n));render();break;
+ case 'week':{const n=b.dataset.n;if(n==='0'||n==='next'){v26S.week=v26Mon(v25Today());if(n==='next')v26S.week=v26Add(v26S.week,7);v26S.to=v26Add(v26S.week,6);}else{const [a,z]=v26Range();const len=Math.round((v26D(z)-v26D(a))/864e5)+1;v26S.week=v26Add(a,Number(n)*len);v26S.to=v26Add(z,Number(n)*len);}render();break;}
  case 'sector':v26S.sector=b.dataset.sector;render();break;
  case 'csector':v26C.sector=b.dataset.sector;render();break;
  case 'rsector':v26R.sector=b.dataset.sector;render();break;
@@ -443,6 +441,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-v26]
  case 'saveCfg':await v26SaveCfg(b);break;
  case 'resetCfg':{const f=document.getElementById('v26-cfg');f.elements['Modelo da mensagem'].value=V26_DEFAULT_TEMPLATE;f.elements['Texto importante'].value=V26_DEFAULT_IMPORTANT;v26PreviewCfg();notify('Modelo padrão restaurado na tela. Clique em Salvar para gravar.');break;}
  case 'var':{const t=document.querySelector('#v26-cfg textarea[name="Modelo da mensagem"]');const s=t.selectionStart??t.value.length;t.value=t.value.slice(0,s)+b.dataset.var+t.value.slice(t.selectionEnd??s);t.focus();t.selectionStart=t.selectionEnd=s+b.dataset.var.length;v26PreviewCfg();break;}
+ case 'viewSector':v26S.sector=b.dataset.sector;page='Escala da semana';render();window.scrollTo(0,0);break;
  case 'weekXlsx':v26WeekExport('xlsx');break;
  case 'weekCsv':v26WeekExport('csv');break;
  case 'repXlsx':v26ReportExport('xlsx');break;
@@ -453,7 +452,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-v26]
  case 'impModel':v25Download(v26Csv([['Matrícula','Nome','Cargo','Setor','Situação','Telefone'],['1001','Maria da Silva','Auxiliar de produção','Maternidade','Trabalhando','(41) 99999-0000']]),'Modelo_colaboradores.csv');break;
  }}catch(err){b.disabled=false;notify(err.message||String(err),true);}},true);
 document.addEventListener('change',e=>{const t=e.target;
- if(t.id==='v26-week'&&t.value){v26S.week=v26Mon(t.value);render();}
+ if(t.id==='v26-week'&&t.value){const [a,z]=v26Range();const len=Math.round((v26D(z)-v26D(a))/864e5);v26S.week=t.value;if(!v26S.to||v26S.to<t.value)v26S.to=v26Add(t.value,len);render();}
+ if(t.id==='v26-to'&&t.value){v26S.to=t.value<v26S.week?v26S.week:t.value;if(v26S.to>v26Add(v26S.week,61)){v26S.to=v26Add(v26S.week,61);notify('O período vai até 62 dias. Ajustei o fim.');}render();}
  else if(t.id==='v26-removed'){v26C.removed=t.checked;render();}
  else if(t.id==='v26-rmonth'){v26R.month=t.value;if(t.value)Object.assign(v26R,v25MonthRange(t.value));render();}
  else if(t.id==='v26-rfrom'||t.id==='v26-rto'){if(!t.value)return;v26R[t.id==='v26-rfrom'?'from':'to']=t.value;v26R.month='';if(v26R.to<v26R.from)return notify('A data final precisa ser depois da inicial.',true);render();}

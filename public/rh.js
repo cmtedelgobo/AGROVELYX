@@ -156,7 +156,7 @@ function rhEmpView(id){const e=rhList('Colaboradores').find(x=>x._id===id);if(!e
  const trs=rhList('Treinamentos').filter(t=>(t.Participantes||[]).includes(e._id));const cats=rhList('CAT').filter(same);const aus=rhList('Férias e ausências').filter(same);
  const p=v26CurrentPattern(e);
  rhModal('rh-ficha','Ficha do colaborador',`<div class="v231-info-grid">${row('Matrícula',e.Matrícula)}${row('Nome',e['Nome completo'])}${row('CPF',rhCpfFmt(e.CPF))}${row('PIS',rhPisFmt(e.PIS))}${row('Cargo',e.Cargo)}${row('Setor',v26Sector(e))}${row('Admissão',v25BR(e.Admissão))}${row('Situação',e.Situação||'Ativo')}${row('Telefone',e.Telefone)}${row('Superior',e['Superior imediato'])}${row('Jornada',e['Jornada semanal (h)']?e['Jornada semanal (h)']+' h/semana':'')}${row('Regime de ponto',e['Regime de ponto'])}${row('Escala atual',p?`${p.Entrada} às ${p.Saída} · ${v26FolgaTxt(p)}`:'Sem escala')}</div>
- <h3>Histórico</h3><div class="rh-timeline">${[...asos.map(a=>({d:a['Data do exame'],t:`ASO ${a.Tipo} — ${a.Resultado||''}`})),...ocs.map(o=>({d:o.Data,t:`Ocorrência: ${o.Tipo}${o.Situação==='Cancelada'?' (cancelada)':''} — ${o.Descrição||''}`})),...trs.map(t=>({d:t.Data,t:`Treinamento: ${t.Treinamento} (${t.Presenças?.[e._id]||t.Situação||'Previsto'})`})),...rhList('Certificados').filter(c=>c.Origem==='Importado'&&c.Situação!=='Cancelado'&&c['Participante ID']===e._id).map(c=>({d:c.Data,t:`Certificado: ${c.Treinamento}${c['Empresa que ministrou']?' — '+c['Empresa que ministrou']:''}${c['Validade até']?' (válido até '+v25BR(c['Validade até'])+')':''}`})),...cats.map(c=>({d:c['Data do acidente'],t:`CAT: ${c['Tipo de acidente']||''} — ${c.Situação||''}`})),...aus.map(a=>({d:a['Data inicial'],t:`${a.Tipo}: ${v25BR(a['Data inicial'])} a ${v25BR(a['Data final'])}`})),...(e.Admissão?[{d:e.Admissão,t:'Admissão'}]:[])].sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(x=>`<div><b>${v25BR(x.d)||'—'}</b><span>${esc(x.t)}</span></div>`).join('')||'<p class="muted">Sem registros.</p>'}</div>`,
+ <h3>Histórico</h3><div class="rh-timeline">${[...asos.map(a=>({d:a['Data do exame'],t:`ASO ${a.Tipo} — ${a.Resultado||''}`})),...ocs.map(o=>({d:o.Data,t:`Ocorrência: ${o.Tipo}${o.Situação==='Cancelada'?' (cancelada)':''} — ${o.Descrição||''}`})),...trs.map(t=>({d:t.Data,t:`Treinamento: ${t.Treinamento} (${t.Presenças?.[e._id]||t.Situação||'Previsto'})`})),...cats.map(c=>({d:c['Data do acidente'],t:`CAT: ${c['Tipo de acidente']||''} — ${c.Situação||''}`})),...aus.map(a=>({d:a['Data inicial'],t:`${a.Tipo}: ${v25BR(a['Data inicial'])} a ${v25BR(a['Data final'])}`})),...(e.Admissão?[{d:e.Admissão,t:'Admissão'}]:[])].sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(x=>`<div><b>${v25BR(x.d)||'—'}</b><span>${esc(x.t)}</span></div>`).join('')||'<p class="muted">Sem registros.</p>'}</div>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="rh-ficha">Fechar</button><button type="button" class="secondary-button" data-rh="docOpen" data-id="${esc(id)}">Ver documentos</button><button type="button" class="primary-button" data-rh="empEdit" data-id="${esc(id)}">Editar</button>`,true);}
 function rhEmpExport(kind){const list=rhStaffFiltered();if(!list.length)return notify('Nenhum colaborador para exportar.',true);
  const H=['Matrícula','Nome','CPF','PIS','Cargo','Setor','Admissão','Situação','Telefone','E-mail','Superior imediato','Jornada (h/semana)','Regime de ponto'];
@@ -282,9 +282,9 @@ function rhTrPart(t,pid){if(String(pid).startsWith('t-')){const x=(t.Terceiros||
 const rhTrParts=t=>[...(t.Participantes||[]),...(t.Terceiros||[]).map(x=>x.id)].filter((v,i,a)=>a.indexOf(v)===i).map(id=>rhTrPart(t,id));
 function rhTrValidity(t){return t['Validade (meses)']?rhAddMonths(t.Data,t['Validade (meses)']):(t.Validade||'');}
 function rhTrPage(){const list=rhList('Treinamentos').filter(t=>t&&t.Treinamento&&t.Situação!=='Cancelado').sort((a,b)=>String(b.Data).localeCompare(String(a.Data)));const certs=rhList('Certificados');const t0=rhT();
- const exp=certs.filter(c=>rhCertAtivo(c)&&c['Validade até']&&rhDiff(t0,c['Validade até'])<=30);
+ const exp=certs.filter(c=>c.Situação!=='Cancelado'&&c['Validade até']&&rhDiff(t0,c['Validade até'])<=30);
  content.innerHTML=shellHero('Treinamentos','Matrícula de colaboradores e terceiros, comunicado pelo WhatsApp, lista de presença para assinar e certificado com código de verificação.','RH')+
- `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="trNew">+ Novo treinamento</button><button type="button" class="secondary-button" data-rh="go" data-page="Importar certificados antigos">Importar certificados antigos</button><button type="button" class="secondary-button" data-rh="go" data-page="Certificados">Todos os certificados</button></div>
+ `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="trNew">+ Novo treinamento</button></div>
  ${exp.length?`<div class="notice">${exp.length} certificado(s) vencido(s) ou vencendo em 30 dias: ${exp.slice(0,8).map(c=>`${esc(c.Participante)} (${esc(c.Treinamento)}, ${v25BR(c['Validade até'])})`).join(', ')}${exp.length>8?'…':''}</div>`:''}
  <section class="panel"><div class="table-scroll"><table class="data-table"><thead><tr><th>Data</th><th>Treinamento</th><th>Instrutor</th><th>Participantes</th><th>Validade</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
  ${list.map(t=>{const ps=rhTrParts(t);const pres=ps.filter(p=>t.Presenças?.[p.id]==='Presente').length;return `<tr><td class="v25-nw">${v25BR(t.Data)} ${esc(t.Horário||'')}</td><td><b>${esc(t.Treinamento)}</b><small class="rh-sub">${esc(t.Local||'')}</small></td><td>${esc(t.Instrutor||'')}<small class="rh-sub">${esc(t['Empresa do instrutor']||'')}</small></td><td>${ps.length}${t.Situação==='Concluído'?` · ${pres} presente(s)`:''}</td><td class="v25-nw">${v25BR(rhTrValidity(t))||'—'}</td><td>${esc(t.Situação||'Previsto')}</td>
@@ -324,10 +324,6 @@ function rhTrList(id){const t=rhList('Treinamentos').find(x=>x._id===id);if(!t)r
 function rhTrDone(id){const t=rhList('Treinamentos').find(x=>x._id===id);if(!t)return;const ps=rhTrParts(t);if(!ps.length)return notify('Matricule participantes antes de finalizar.',true);
  rhModal('rh-trd','Finalizar treinamento — presença',`<p>Marque quem esteve presente. Os presentes recebem certificado com código de verificação.</p><form id="rh-trd-form" data-id="${esc(id)}" class="v22-attendance">${ps.map(p=>`<label>${esc(p.nome)}${p.terceiro?' <small>(terceiro)</small>':''}<select name="${esc(p.id)}"><option ${t.Presenças?.[p.id]!=='Ausente'?'selected':''}>Presente</option><option ${t.Presenças?.[p.id]==='Ausente'?'selected':''}>Ausente</option></select></label>`).join('')}</form>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="rh-trd">Cancelar</button><button type="button" class="primary-button" data-rh="trDoneSave">Finalizar e emitir certificados</button>`,true);}
-/* 3.0.2: chave do treinamento (NR-35 = NR-35 escrito de qualquer jeito) e certificado "ativo" = o mais novo daquele treinamento para a pessoa */
-function rhCertKey(n){const s=v25N(n);const m=s.match(/\bNR\s*-?\s*0?(\d{1,2})\b/);if(m&&!/AGROTOX|MOTOSSERRA|TRATOR/.test(s))return 'NR'+Number(m[1]);return s;}
-function rhCertAtivo(c){if(!c||c.Situação==='Cancelado')return false;const k=rhCertKey(c.Treinamento),who=c['Participante ID']||v25N(c.Participante);
- return !rhList('Certificados').some(o=>o!==c&&o.Situação!=='Cancelado'&&(o['Participante ID']||v25N(o.Participante))===who&&rhCertKey(o.Treinamento)===k&&(String(o.Data)>String(c.Data)||(o.Data===c.Data&&String(o._created)>String(c._created))));}
 function rhCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const b=crypto.getRandomValues(new Uint8Array(10));return [...b].map(x=>A[x%A.length]).join('');}
 async function rhTrDoneSave(btn){const f=document.getElementById('rh-trd-form');const id=f.dataset.id;const t=rhList('Treinamentos').find(x=>x._id===id);const pres=Object.fromEntries(new FormData(f));
  btn.disabled=true;try{const rec={...t,Presenças:pres,Situação:'Concluído','Concluído em':new Date().toISOString(),'Concluído por':rhUser(),_updated:new Date().toISOString()};await rhPut('Treinamentos',rec);let n=0;
@@ -344,7 +340,7 @@ function rhCertWa(id){const c=rhList('Certificados').find(x=>x._id===id);if(!c)r
 /* ============================ Relógio de ponto ============================ */
 let rhPonto=null;
 const rhPP={...v25MonthRange(v25CurMonth()),emp:''};
-function rhPontoPage(){const imps=rhList('Ponto importações').sort((a,b)=>String(b._created).localeCompare(String(a._created)));
+function rhPontoPage(){rhColKick();const imps=rhList('Ponto importações').sort((a,b)=>String(b._created).localeCompare(String(a._created)));
  const marks=rhList('Ponto marcações');const days=v26Days(rhPP.from,rhPP.to);
  const byEmp=new Map();for(const m of marks){if(rhPP.emp&&m['Colaborador ID']!==rhPP.emp)continue;const cur=byEmp.get(m['Colaborador ID'])||{};for(const [d,t] of Object.entries(m.Marcações||{}))if(d>=rhPP.from&&d<=rhPP.to)cur[d]=[...new Set([...(cur[d]||[]),...t])].sort();byEmp.set(m['Colaborador ID'],cur);}
  content.innerHTML=rhPnbBar()+shellHero('Carregar arquivo ponto','Carregue o arquivo AFD do relógio. O sistema liga cada marcação ao funcionário pelo CPF, PIS, matrícula ou nome, junta com a escala do dia e mostra quem esqueceu de bater o ponto.','RH / Relógio de ponto')+
@@ -372,26 +368,30 @@ function rhParseSheet(raw){raw=(raw||[]).map(r=>(r||[]).map(c=>typeof c==='numbe
 function rhPontoPick(){const i=document.createElement('input');i.type='file';i.accept='.txt,.afd,.csv,.xlsx';i.onchange=async()=>{const file=i.files?.[0];if(!file)return;try{let res;
  if(/\.(xlsx|csv)$/i.test(file.name))res=rhParseSheet(await v25ReadFile(file));else{const buf=await file.arrayBuffer();let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1252').decode(buf);res=rhParseAfd(txt);}
  if(!res.rows.length)return notify('Formato não reconhecido ou arquivo sem marcações. Mande este arquivo para ajustarmos a leitura do seu relógio.',true);rhPontoPreview(file,res);}catch(e){notify('Não foi possível ler: '+e.message,true);}};i.click();}
-function rhPontoPreview(file,res){const staff=rhList('Colaboradores');const link=new Map();
- const byName=nm=>{const k=v25N(nm);if(!k)return null;const ex=staff.filter(e=>v25N(e['Nome completo'])===k);if(ex.length===1)return ex[0];const pre=staff.filter(e=>{const n=v25N(e['Nome completo']);return n.startsWith(k)||k.startsWith(n);});return pre.length===1?pre[0]:null;};
+function rhPontoBuild(res,opt={}){const staff=rhList('Colaboradores');const link=new Map();
+ const byName=nm=>{const k=v25N(nm);if(!k)return null;const ex=staff.filter(e=>v25N(e['Nome completo'])===k);if(ex.length===1)return ex[0];const pre=staff.filter(e=>{const n=v25N(e['Nome completo']);return n.startsWith(k)||k.startsWith(n);});return !opt.strict&&pre.length===1?pre[0]:null;};
  const kind=res.idType||'CPF';const cache=new Map();
  const find=id=>{if(cache.has(id))return cache.get(id);let e=staff.find(e=>rhDigits(e.CPF)===id)||staff.find(e=>rhDigits(e.PIS)===id)||staff.find(e=>String(e.Matrícula||'')===String(Number(id)));
   if(!e){const nm=res.people?.get(id);const n=nm&&byName(nm);if(n&&!rhDigits(n[kind])){link.set(n._id,{id,nm,kind});e=n;}}cache.set(id,e||null);return e||null;};
  const existing=new Set();for(const m of rhList('Ponto marcações'))for(const [d,ts] of Object.entries(m.Marcações||{}))for(const t of ts)existing.add(m['Colaborador ID']+'|'+d+'|'+t);
  const seen=new Set();const per=new Map();const unk=new Map();let dup=0;
  for(const r of res.rows){const e=find(r.id);if(!e){unk.set(r.id,(unk.get(r.id)||0)+1);continue;}const k=e._id+'|'+r.date+'|'+r.time;if(existing.has(k)||seen.has(k)){dup++;continue;}seen.add(k);const m=per.get(e._id)||{};(m[r.date]??=[]).push(r.time);per.set(e._id,m);}
- const dates=res.rows.map(r=>r.date).sort();rhPonto={file,res,per,unk,dup,link,from:dates[0],to:dates[dates.length-1]};const nId=[...per.values()].reduce((a,m)=>a+Object.values(m).reduce((x,t)=>x+t.length,0),0);
+ const dates=res.rows.map(r=>r.date).sort();return {res,per,unk,dup,link,from:dates[0],to:dates[dates.length-1]};}
+function rhPontoPreview(file,res){const B=rhPontoBuild(res);const {per,unk,dup,link}=B;rhPonto={file,...B};const nId=[...per.values()].reduce((a,m)=>a+Object.values(m).reduce((x,t)=>x+t.length,0),0);
  rhModal('rh-pt','Prévia da importação de ponto',`<div class="v231-info-grid"><div><small>Arquivo</small><strong>${esc(file.name)}</strong></div><div><small>Formato reconhecido</small><strong>${esc(res.fmt)}</strong></div><div><small>Período</small><strong>${v25BR(rhPonto.from)} a ${v25BR(rhPonto.to)}</strong></div><div><small>Marcações no arquivo</small><strong>${res.rows.length}</strong></div><div><small>Colaboradores identificados (CPF/PIS)</small><strong>${per.size}</strong></div><div><small>Marcações novas</small><strong>${nId}</strong></div><div><small>Repetidas (ignoradas)</small><strong>${dup}</strong></div><div><small>Sem cadastro</small><strong>${unk.size} pessoa(s) · ${[...unk.values()].reduce((a,b)=>a+b,0)} marcação(ões)</strong></div></div>
  ${link.size?`<p class="notice"><b>${link.size}</b> colaborador(es) ligados pelo <b>nome</b> cadastrado no relógio. O CPF/PIS do relógio será gravado no cadastro deles: ${esc([...link.values()].slice(0,8).map(x=>x.nm).join(', '))}${link.size>8?'…':''}.</p>`:''}
  ${unk.size?`<p class="muted">CPF/PIS sem cadastro (${esc([...unk.keys()].slice(0,15).map(id=>res.people?.get(id)?`${res.people.get(id)} (${id})`:id).join(', '))}${unk.size>15?'…':''}). Confira se o nome no relógio está igual ao do AgroVelyx ou cadastre o CPF no colaborador e importe de novo.</p>`:''}
  ${false?`<p class="muted">CPF/PIS sem cadastro: ${esc([...unk.keys()].slice(0,15).join(', '))}${unk.size>15?'…':''}. Cadastre o CPF ou PIS no colaborador e importe de novo (as repetidas são ignoradas).</p>`:''}
  <div class="table-scroll v26-scroll"><table class="data-table"><thead><tr><th>Colaborador</th><th>Dias</th><th>Marcações</th></tr></thead><tbody>${[...per.entries()].map(([id,m])=>`<tr><td>${esc(rhEmpLabel(v26Emp(id)||rhList('Colaboradores').find(x=>x._id===id)))}</td><td>${Object.keys(m).length}</td><td>${Object.values(m).reduce((a,t)=>a+t.length,0)}</td></tr>`).join('')}</tbody></table></div>`,
  `<button type="button" class="secondary-button" data-v25="close" data-target="rh-pt">Cancelar</button><button type="button" class="primary-button" data-rh="pontoSave" ${nId?'':'disabled'}>Confirmar importação</button>`,true);}
-async function rhPontoSave(btn){if(!rhPonto)return;btn.disabled=true;const P=rhPonto;try{let key='';try{key=(await rhUpload(P.file,'ponto'))?.key||'';}catch{/* sem R2: segue sem guardar o original */}
- const imp={...rhNew(),Arquivo:P.file.name,'Arquivo original':key,Formato:P.res.fmt,'Período de':P.from,'Período até':P.to,Marcações:P.res.rows.length,Identificados:P.per.size,'Não identificados':P.unk.size,'Ids não identificados':[...P.unk.keys()].slice(0,100),Repetidas:P.dup,Situação:'Em teste'};
+async function rhPontoCommit(P,meta={}){const key=meta.key||'';
+ const imp={...rhNew(),Arquivo:meta.name||P.file?.name||'',...(meta.extra||{}),'Arquivo original':key,Formato:P.res.fmt,'Período de':P.from,'Período até':P.to,Marcações:P.res.rows.length,Identificados:P.per.size,'Não identificados':P.unk.size,'Ids não identificados':[...P.unk.keys()].slice(0,100),Repetidas:P.dup,Situação:'Em teste'};
  await rhPut('Ponto importações',imp);let n=0;
  for(const [eid,x] of P.link||[]){const e=rhList('Colaboradores').find(c=>c._id===eid);if(!e)continue;await rhPut('Colaboradores',{...e,[x.kind||'CPF']:x.id,_updated:new Date().toISOString()});}
- for(const [eid,m] of P.per){for(const d of Object.keys(m))m[d].sort();await rhPut('Ponto marcações',{...rhNew(),'Colaborador ID':eid,Colaborador:rhEmpName(eid),'Importação ID':imp._id,Marcações:m});n++;btn.textContent=`Gravando ${n}/${P.per.size}...`;}
+ for(const [eid,m] of P.per){for(const d of Object.keys(m))m[d].sort();await rhPut('Ponto marcações',{...rhNew(),'Colaborador ID':eid,Colaborador:rhEmpName(eid),'Importação ID':imp._id,Marcações:m});n++;meta.onProgress&&meta.onProgress(n,P.per.size);}
+  return {imp,n};}
+async function rhPontoSave(btn){if(!rhPonto)return;btn.disabled=true;const P=rhPonto;try{let key='';try{key=(await rhUpload(P.file,'ponto'))?.key||'';}catch{/* sem R2: segue sem guardar o original */}
+const {n}=await rhPontoCommit(P,{key,onProgress:(i,t)=>{btn.textContent=`Gravando ${i}/${t}...`;}});
  rhPonto=null;rhClose('rh-pt');render();notify(`Importação gravada: ${n} colaborador(es).${key?'':' (Arquivo original não guardado: R2 ainda não ligado.)'}`);}catch(e){btn.disabled=false;notify(e.message,true);}}
 
 /* ============================ Configurações ============================ */
@@ -418,25 +418,25 @@ async function rhCfgSave(btn){const f=document.getElementById('rh-cfg-form');con
  btn.disabled=true;try{await rhSaveCfg({'Jornada padrão':std,'Jornada por setor':jsec,'Máx dias seguidos':Number(v['Máx dias seguidos'])||6,'Descanso mínimo (h)':Number(v['Descanso mínimo (h)'])||11,'Prazo ASO padrão (meses)':Number(v['Prazo ASO padrão (meses)'])||12,'Mínimo por setor':min,'Prazo ASO por cargo':aso,'Responsável pelos certificados':v['Responsável pelos certificados']||'','Cargo do responsável':v['Cargo do responsável']||''});let n=0;if(jApply&&confirm(`Atualizar o horário das escalas ativas a partir de ${v25BR(jFrom)}?`))n=await v26ApplyJornada(jFrom);render();notify(n?`Configurações salvas. ${n} escala(s) atualizadas com a jornada do setor.`:'Configurações salvas.');}catch(e){btn.disabled=false;notify(e.message,true);}}
 
 /* ============================== Painel ============================== */
-function rhDash(){const staff=v26Staff(),all=rhList('Colaboradores').filter(e=>e&&e['Nome completo']);const t=rhT();
+function rhDash(){rhColKick();const staff=v26Staff(),all=rhList('Colaboradores').filter(e=>e&&e['Nome completo']);const t=rhT();
  const bySec=new Map();for(const e of staff)bySec.set(v26Sector(e),(bySec.get(v26Sector(e))||0)+1);
  const aso=staff.map(e=>({e,...rhAsoStatus(e)}));const asoBad=aso.filter(x=>x.cls==='bad'),asoWarn=aso.filter(x=>x.cls==='warn');
- const cats=rhList('CAT').filter(c=>!c['Recibo eSocial']);const certs=rhList('Certificados').filter(c=>rhCertAtivo(c)&&c['Validade até']&&rhDiff(t,c['Validade até'])<=30);
+ const cats=rhList('CAT').filter(c=>!c['Recibo eSocial']);const certs=rhList('Certificados').filter(c=>c.Situação!=='Cancelado'&&c['Validade até']&&rhDiff(t,c['Validade até'])<=30);
  const afast=staff.filter(e=>e.Situação==='Afastado');const noPat=staff.filter(e=>e.Situação!=='Afastado'&&!rhSemPonto(e)&&!v26CurrentPattern(e));const pnb=rhFaltas();const aus=rhList('Férias e ausências').filter(a=>a.Situação!=='Rejeitada'&&a['Data inicial']<=t&&(a['Data final']||a['Data inicial'])>=t);
  const ocs=rhList('Ocorrências').filter(o=>o.Situação!=='Cancelada'&&o.Data>=v25CurMonth()+'-01');const next=rhHolidays(new Date().getFullYear()).concat(rhHolidays(new Date().getFullYear()+1)).filter(h=>h.date>=t).slice(0,4);
  const week=v26Days(v26Mon(t),v26Add(v26Mon(t),6));const al=rhEscalaAlerts(staff,week).filter(a=>a.sev==='alta');
  const card=(l,n,s,go,cls='')=>`<button type="button" class="module-metric rh-card ${cls}" data-rh="go" data-page="${esc(go)}"><small>${esc(l)}</small><strong>${n}</strong><span>${s}</span></button>`;
  content.innerHTML=shellHero('Painel do RH','Visão geral: equipe, escalas, saúde ocupacional, acidentes e treinamentos.','AgroVelyx /RH')+
  `<div class="module-metrics rh-cards">${card('Colaboradores ativos',staff.length-afast.length,`${afast.length} afastado(s) · ${all.length-staff.length} inativo(s)`,'Colaboradores')}${card('Travas da escala (semana)',al.length,al.length?'problema(s) na semana':'tudo certo','Escala da semana',al.length?'rh-card-bad':'')}${card('Sem escala',noPat.length,'colaborador(es)','Configurador de escala',noPat.length?'rh-card-warn':'')}${card('Ausentes hoje',aus.length+afast.length,'férias, atestados, afastamentos','Férias e ausências')}
- ${card('ASO vencido / sem ASO',asoBad.length,`${asoWarn.length} vencendo em 30 dias`,'ASO',asoBad.length?'rh-card-bad':asoWarn.length?'rh-card-warn':'')}${card('CAT sem recibo',cats.length,'falta enviar ao eSocial','Registro de CAT',cats.length?'rh-card-bad':'')}${card('Certificados vencendo',certs.length,'em até 30 dias','Certificados',certs.length?'rh-card-warn':'')}${card('Ocorrências no mês',ocs.length,'lançadas','Ocorrências')}${pnb.lastFile?card('Pontos não batidos',pnb.open.length,`últimos ${RH_FALTA_DIAS} dias · relógio até ${v25BR(pnb.lastFile)}${pnb.semEscala?` · ${pnb.semEscala} sem escala`:''}`,'Pontos não batidos',pnb.open.length?'rh-card-bad':''):card('Pontos não batidos',0,'aguardando integração do relógio','Relógio de ponto')}</div>
+ ${card('ASO vencido / sem ASO',asoBad.length,`${asoWarn.length} vencendo em 30 dias`,'ASO',asoBad.length?'rh-card-bad':asoWarn.length?'rh-card-warn':'')}${card('CAT sem recibo',cats.length,'falta enviar ao eSocial','Registro de CAT',cats.length?'rh-card-bad':'')}${card('Certificados vencendo',certs.length,'em até 30 dias','Treinamentos',certs.length?'rh-card-warn':'')}${card('Ocorrências no mês',ocs.length,'lançadas','Ocorrências')}${pnb.lastFile?card('Pontos não batidos',pnb.open.length,`últimos ${RH_FALTA_DIAS} dias · relógio até ${v25BR(pnb.lastFile)}${pnb.semEscala?` · ${pnb.semEscala} sem escala`:''}`,'Pontos não batidos',pnb.open.length?'rh-card-bad':''):card('Pontos não batidos',0,'aguardando integração do relógio','Relógio de ponto')}</div>
  <div class="rh-two"><section class="panel"><h3>Colaboradores por setor</h3>${[...bySec.entries()].sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<div class="rh-bar"><span>${esc(s)}</span><div><i style="width:${Math.round(n/Math.max(...bySec.values())*100)}%"></i></div><b>${n}</b></div>`).join('')||'<p class="muted">Sem colaboradores.</p>'}</section>
  <section class="panel"><h3>Próximos feriados</h3>${next.map(h=>`<div class="rh-next"><b>${v25BR(h.date)}</b> ${V26_DOW[v26Dow(h.date)]} <span class="rh-chip ${RH_HOL_COLORS[h.tipo]}">${esc(h.tipo==='Facultativo'?'Facultativo':h.tipo)}</span> ${esc(h.nome)}</div>`).join('')}
  <h3 style="margin-top:16px">Avisos</h3><ul class="rh-warn-list">${[...asoBad.slice(0,5).map(x=>`ASO: ${x.e['Nome completo']} — ${x.st}`),...cats.slice(0,5).map(c=>`CAT ${c['Número interno']}: ${rhCatPrazo(c).st}`),...certs.slice(0,5).map(c=>`Certificado de ${c.Participante} (${c.Treinamento}) vence ${v25BR(c['Validade até'])}`),...al.slice(0,5).map(a=>a.msg)].map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nenhum aviso.</li>'}</ul></section></div>`;}
 
 /* =============================== Navegação =============================== */
-const RH_MENU=[['Painel do RH','dashboard'],['Colaboradores','users'],['Cargos e setores','users'],['Rotatividade','users',['Admissões','Desligamentos']],['Organograma','network',['Organograma resumido','Organograma detalhado']],['Escalas','calendar',['Escala da semana','Configurador de escala','Configurações de mensagens','Relatório de escalas']],['Calendário','calendar'],['Relógio de ponto','clock',['Espelho ponto','Fechamento de ponto','Acerto de ponto','Conexão com o sistema de ponto','Carregar arquivo ponto']],['Envio para contabilidade','document',['Informativo de holerites','Admissões e desligamentos','Férias e afastamentos','Ocorrências e advertências','Acidentes (CAT) e ASO','Enviar à contabilidade']],['Ocorrências','document'],['Férias e ausências','calendar'],['Treinamentos','document',['Treinamentos','Certificados','Importar certificados antigos']],['ASO','shield'],['CAT','shield',['Abertura de CAT','Registro de CAT']],['Configurações do RH','settings'],['Backups','save']];
-const RH_PAGES={'Painel do RH':rhDash,'Colaboradores':rhStaffPage,'Cargos e setores':()=>renderHierarchy(),'Escala da semana':()=>v26WeekPage(),'Escalas':()=>v26WeekPage(),'Escalas cadastradas':()=>v26ListPage(),'Configurador de escala':()=>v26ListPage(),'Configurações de mensagens':()=>v26ConfigPage(),'Relatório de escalas':()=>v26ReportPage(),'Calendário':rhCalPage,'Relógio de ponto':()=>rhPontoHome(),'Carregar arquivo ponto':rhPontoPage,'Integração do relógio':rhPontoPage,'Pontos não batidos':()=>rhFaltaPage(),'Espelho ponto':()=>rhCartaoPage(),'Cartão ponto':()=>rhCartaoPage(),'Fechamento de ponto':()=>rhFechPage(),'Fechamento':()=>rhFechPage(),'Acerto de ponto':()=>rhAcertoPage(),'Admissões':()=>rhAdmPage(),'Desligamentos':()=>rhDesPage(),'Informativo de holerites':()=>rhCtb('hol'),'Admissões e desligamentos':()=>rhCtb('adm'),'Férias e afastamentos':()=>rhCtb('aus'),'Ocorrências e advertências':()=>rhCtb('oc'),'Acidentes (CAT) e ASO':()=>rhCtb('cat'),'Enviar à contabilidade':()=>rhCtbSend(),'Conexão com o sistema de ponto':()=>rhConexPage(),'Ocorrências':rhOcPage,'Férias e ausências':rhAusPage,'Treinamentos':rhTrPage,'Certificados':()=>ciListPage(),'Importar certificados antigos':()=>ciImportPage(),'ASO':rhAsoPage,'Abertura de CAT':()=>rhCatOpenPage(rhCatEditId||''),'Registro de CAT':rhCatListPage,'Configurações do RH':rhCfgPage};
-let rhCatEditId='';const rhOpen=new Set(['Organograma','Escalas','CAT','Relógio de ponto','Treinamentos']);
+const RH_MENU=[['Painel do RH','dashboard'],['Colaboradores','users'],['Cargos e setores','users'],['Rotatividade','users',['Admissões','Desligamentos']],['Organograma','network',['Organograma resumido','Organograma detalhado']],['Escalas','calendar',['Escala da semana','Configurador de escala','Configurações de mensagens','Relatório de escalas']],['Calendário','calendar'],['Relógio de ponto','clock',['Espelho ponto','Fechamento de ponto','Acerto de ponto','Conexão com o sistema de ponto','Carregar arquivo ponto']],['Envio para contabilidade','document',['Informativo de holerites','Admissões e desligamentos','Férias e afastamentos','Ocorrências e advertências','Acidentes (CAT) e ASO','Enviar à contabilidade']],['Ocorrências','document'],['Férias e ausências','calendar'],['Treinamentos','document'],['ASO','shield'],['CAT','shield',['Abertura de CAT','Registro de CAT']],['Configurações do RH','settings'],['Backups','save']];
+const RH_PAGES={'Painel do RH':rhDash,'Colaboradores':rhStaffPage,'Cargos e setores':()=>renderHierarchy(),'Escala da semana':()=>v26WeekPage(),'Escalas':()=>v26WeekPage(),'Escalas cadastradas':()=>v26ListPage(),'Configurador de escala':()=>v26ListPage(),'Configurações de mensagens':()=>v26ConfigPage(),'Relatório de escalas':()=>v26ReportPage(),'Calendário':rhCalPage,'Relógio de ponto':()=>rhPontoHome(),'Carregar arquivo ponto':rhPontoPage,'Integração do relógio':rhPontoPage,'Pontos não batidos':()=>rhFaltaPage(),'Espelho ponto':()=>rhCartaoPage(),'Cartão ponto':()=>rhCartaoPage(),'Fechamento de ponto':()=>rhFechPage(),'Fechamento':()=>rhFechPage(),'Acerto de ponto':()=>rhAcertoPage(),'Admissões':()=>rhAdmPage(),'Desligamentos':()=>rhDesPage(),'Informativo de holerites':()=>rhCtb('hol'),'Admissões e desligamentos':()=>rhCtb('adm'),'Férias e afastamentos':()=>rhCtb('aus'),'Ocorrências e advertências':()=>rhCtb('oc'),'Acidentes (CAT) e ASO':()=>rhCtb('cat'),'Enviar à contabilidade':()=>rhCtbSend(),'Conexão com o sistema de ponto':()=>rhConexPage(),'Ocorrências':rhOcPage,'Férias e ausências':rhAusPage,'Treinamentos':rhTrPage,'ASO':rhAsoPage,'Abertura de CAT':()=>rhCatOpenPage(rhCatEditId||''),'Registro de CAT':rhCatListPage,'Configurações do RH':rhCfgPage};
+let rhCatEditId='';const rhOpen=new Set(['Organograma','Escalas','CAT','Relógio de ponto']);
 if(RH_MODE){
  document.title='AgroVelyx /RH | Stratéchne';group='RH';page='Painel do RH';expanded='RH';
  drawNav=function(){nav.innerHTML=RH_MENU.map(([n,ic,sub])=>sub?`<button class="nav-group ${rhOpen.has(n)?'expanded':''}" data-rhx="${esc(n)}">${icon(ic)}<span>${esc(n)}</span>${icon('chevron',15)}</button><div class="nav-sub ${rhOpen.has(n)?'open':''}">${sub.map(s=>`<button class="${page===s?'active':''}" data-rhp="${esc(s)}">${esc(s)}</button>`).join('')}</div>`
@@ -583,8 +583,7 @@ function rhDocItems(empId){const e=rhList('Colaboradores').find(x=>x._id===empId
   for(const a of (r.Anexos||[]))push(cat,r.Data,`${r.Tipo} · ${r.Descrição||''}${disc?' (via assinada)':''}`,a,r);}
  for(const r of rhList('Férias e ausências').filter(x=>x.Situação!=='Rejeitada'&&same(x)))for(const a of (r.Anexos||[]))push(r.Tipo==='Atestado'?'Atestado médico':r.Tipo||'Ausência',r['Data inicial'],`${r.Tipo} · ${v25BR(r['Data inicial'])} a ${v25BR(r['Data final'])}`,a,r);
  for(const r of rhList('CAT').filter(same))for(const a of (r.Anexos||[]))push('CAT',r['Data do acidente'],`${r['Número interno']||''} · ${r['Tipo de acidente']||''}`,a,r);
- for(const c of rhList('Certificados').filter(x=>x.Situação!=='Cancelado'&&x.Origem==='Importado'&&x['Participante ID']===e._id))for(const a of (c.Anexos||[]))push('Treinamento / certificado',c.Data,`${c.Treinamento}${c['Empresa que ministrou']?' · '+c['Empresa que ministrou']:''}${c['Validade até']?' · válido até '+v25BR(c['Validade até']):''} (importado)`,a,c);
- for(const c of rhList('Certificados').filter(x=>x.Situação!=='Cancelado'&&x.Origem!=='Importado'&&x['Participante ID']===e._id))out.push({cat:'Treinamento / certificado',date:c.Data,desc:`${c.Treinamento} · código ${c.Código}${c['Validade até']?' · válido até '+v25BR(c['Validade até']):''}`,name:`Certificado_${v25Slug(c.Treinamento)}_${c.Código}.pdf`,url:`/api/public/certificado/${c.Código}/pdf`,rec:c,generated:true});
+ for(const c of rhList('Certificados').filter(x=>x.Situação!=='Cancelado'&&x['Participante ID']===e._id))out.push({cat:'Treinamento / certificado',date:c.Data,desc:`${c.Treinamento} · código ${c.Código}${c['Validade até']?' · válido até '+v25BR(c['Validade até']):''}`,name:`Certificado_${v25Slug(c.Treinamento)}_${c.Código}.pdf`,url:`/api/public/certificado/${c.Código}/pdf`,rec:c,generated:true});
  return out.map((x,i)=>({...x,id:String(i)})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));}
 function rhDocFiltered(){const q=v25N(rhDocS.text);return rhDocItems(rhDocS.emp).filter(x=>(rhDocS.cat==='Todos'||x.cat===rhDocS.cat)&&(!rhDocS.from||x.date>=rhDocS.from)&&(!rhDocS.to||x.date<=rhDocS.to)&&(!q||v25N(x.cat+' '+x.desc+' '+x.name).includes(q)));}
 function rhDocOpen(empId){if(empId&&empId!==rhDocS.emp)Object.assign(rhDocS,{emp:empId,cat:'Todos',from:'',to:'',text:''});rhDocS.sel=new Set();const e=rhList('Colaboradores').find(x=>x._id===rhDocS.emp);if(!e)return;rhClose('rh-ficha');
@@ -980,10 +979,10 @@ window.addEventListener('click',async e=>{const b=e.target.closest('[data-rh="or
 
 /* ============ 2.7.1 · Relógio de ponto: início, faixa de atenção, acerto e conexão ============ */
 function rhPnbBar(){let n=0;try{n=rhFaltas().open.length}catch{}return `<button type="button" class="rh-pnb ${n?'bad':'ok'}" data-rh="go" data-page="Pontos não batidos">${n?`⚠️ ATENÇÃO: HÁ <b>${n}</b> PONTO${n>1?'S':''} NÃO BATIDO${n>1?'S':''}`:'✓ Nenhum ponto não batido'}<span>Ver quem →</span></button>`;}
-function rhPontoHome(){const imps=rhList('Ponto importações'),rels=rhList(RH_REL),last=imps.map(i=>i['Período até']).filter(Boolean).sort().pop();
+function rhPontoHome(){rhColKick();const imps=rhList('Ponto importações'),rels=rhList(RH_REL),last=imps.map(i=>i['Período até']).filter(Boolean).sort().pop();
  const tile=(t,d,pg)=>`<button type="button" class="module-metric rh-card" data-rh="go" data-page="${esc(pg)}"><small>${esc(t)}</small><span>${d}</span></button>`;
  content.innerHTML=rhPnbBar()+shellHero('Relógio de ponto','Espelho, fechamento e acerto do ponto, conexão com os relógios e carga do arquivo AFD.','RH')+
- `<div class="module-metrics rh-cards">${tile('Espelho ponto','Marcações do funcionário dia a dia, com horas, extras e faltas','Espelho ponto')}${tile('Fechamento de ponto','Resumo do período para a folha e fechamento','Fechamento de ponto')}${tile('Acerto de ponto','Incluir ou desconsiderar marcações, com motivo','Acerto de ponto')}${tile('Conexão com o sistema de ponto',`${rels.length} relógio(s) cadastrado(s) · integração por API em breve`,'Conexão com o sistema de ponto')}${tile('Carregar arquivo ponto',last?`Último arquivo até ${v25BR(last)} · ${imps.length} carga(s)`:'Nenhum arquivo carregado ainda','Carregar arquivo ponto')}</div>`;}
+ `<div class="module-metrics rh-cards">${tile('Espelho ponto','Marcações do funcionário dia a dia, com horas, extras e faltas','Espelho ponto')}${tile('Fechamento de ponto','Resumo do período para a folha e fechamento','Fechamento de ponto')}${tile('Acerto de ponto','Incluir ou desconsiderar marcações, com motivo','Acerto de ponto')}${tile('Conexão com o sistema de ponto',`${rels.length} relógio(s) cadastrado(s) · coletor automático do AFD`,'Conexão com o sistema de ponto')}${tile('Carregar arquivo ponto',last?`Último arquivo até ${v25BR(last)} · ${imps.length} carga(s)`:'Nenhum arquivo carregado ainda','Carregar arquivo ponto')}</div>`;}
 /* Acerto de ponto */
 const rhAP={d:''};
 function rhAcertoPage(){const per=rhPer(rhCP.ym),e=rhList('Colaboradores').find(x=>x._id===rhCP.emp);if(!rhAP.d)rhAP.d=v26Add(rhT(),-1);
@@ -995,7 +994,7 @@ function rhAcertoPage(){const per=rhPer(rhCP.ym),e=rhList('Colaboradores').find(
  ${list.map(a=>`<tr class="${a.Situação==='Cancelado'?'v25-canceled':''}"><td class="v25-nw">${v25BR(a.Data)}</td><td>${esc((a.Matrícula?a.Matrícula+' · ':'')+(a.Colaborador||''))}</td><td>${esc(a.Ação)}</td><td>${esc(a.Hora)}</td><td>${esc(a.Motivo)}${a.Situação==='Cancelado'?`<small class="rh-sub">cancelado: ${esc(a['Motivo do cancelamento']||'')}</small>`:''}</td><td>${esc(a['Lançado por']||'')}</td><td class="v25-nw">${esc(new Date(a._created).toLocaleString('pt-BR'))}</td><td>${a.Situação!=='Cancelado'&&!rhClosed(a.Data)?`<button type="button" class="table-action" data-rh="apCancel" data-id="${esc(a._id)}">Cancelar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8">Nenhum acerto no período.</td></tr>'}</tbody></table></div></section>`;}
 /* Conexão com o sistema de ponto */
 const RH_REL='Ponto relógios';
-function rhConexPage(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='Removido');
+function rhConexPage_v271(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='Removido');
  content.innerHTML=rhPnbBar()+shellHero('Conexão com o sistema de ponto','Relógios (REP) da granja e a integração com o software de ponto. Por enquanto as marcações entram pelo arquivo AFD; a integração direta por API vem na próxima etapa.','RH / Relógio de ponto')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="relNew">+ Cadastrar relógio</button><button type="button" class="secondary-button" data-rh="go" data-page="Carregar arquivo ponto">Carregar arquivo AFD</button></div>
  <section class="panel"><h3>Relógios (${rels.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Nome / local</th><th>Fabricante e modelo</th><th>Nº de série / REP</th><th>Endereço IP</th><th>Software</th><th>Última marcação recebida</th><th>Situação</th><th></th></tr></thead><tbody>
@@ -1177,3 +1176,143 @@ function rhJornH(j){const m=t=>{const [h,mi]=(t||'').split(':').map(Number);retu
 window.addEventListener('input',e=>{const tr=e.target.closest?.('tr[data-jsec]');if(!tr)return;const g=k=>tr.querySelector(`[name="${k}"]`).value;tr.querySelector('.rh-jh').textContent=rhJornH({Entrada:g('Entrada'),Saída:g('Saída'),'Almoço início':g('Almoço início'),'Almoço fim':g('Almoço fim')});},true);
 window.addEventListener('change',e=>{const t=e.target;if(!['jEnt','jSai'].includes(t?.name)||!t.closest('#rh-cfg-form'))return;const f=t.closest('form');const old=f.dataset.jstd?JSON.parse(f.dataset.jstd):null;f.querySelectorAll('tr[data-jsec]').forEach(tr=>{const k=t.name==='jEnt'?'Entrada':'Saída';const i=tr.querySelector(`[name="${k}"]`);if(!old||i.value===old[k])i.value=t.value;});f.dataset.jstd=JSON.stringify({Entrada:f.elements.jEnt.value,Saída:f.elements.jSai.value});},true);
 window.addEventListener('focusin',e=>{const t=e.target;if(!['jEnt','jSai'].includes(t?.name))return;const f=t.closest('form');if(f)f.dataset.jstd=JSON.stringify({Entrada:f.elements.jEnt.value,Saída:f.elements.jSai.value});},true);
+
+/* ===================== 3.0.2 · Coletor automático do AFD (Control iD) =====================
+   O relógio iDClass só responde na rede da granja. Um script (PowerShell) no computador da granja
+   entra no relógio, pega o AFD novo (get_afd.fcgi, Portaria 671) e envia ao AgroVelyx com uma chave.
+   Os arquivos recebidos são importados aqui com a mesma leitura do AFD carregado à mão. */
+let rhCol={list:null,at:0,busy:false,last:0};
+async function rhColLoad(force){if(!force&&rhCol.list&&Date.now()-rhCol.at<30000)return rhCol.list;try{const r=await api('/api/rh/coletor/lista');rhCol.list=r.coletores||[];}catch{rhCol.list=rhCol.list||[];}rhCol.at=Date.now();return rhCol.list;}
+const rhAgo=iso=>{if(!iso)return '';const d=new Date(String(iso).replace(' ','T')+(String(iso).includes('Z')||String(iso).includes('+')?'':'Z'));const m=Math.round((Date.now()-d)/60000);return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:d.toLocaleString('pt-BR');};
+function rhColCell(r){const c=(rhCol.list||[]).find(x=>x.relogio_id===r._id&&x.active);
+ if(!rhCol.list)return '<small class="muted">carregando…</small>';
+ if(!c)return `<span class="rh-st rh-st-warn">Sem coletor</span><br><button type="button" class="table-action" data-rh="colNew" data-id="${esc(r._id)}">Ligar coletor automático</button>`;
+ const ok=c.last_seen_at&&(Date.now()-new Date(String(c.last_seen_at).replace(' ','T')+'Z'))<3*3600e3;
+ return `<span class="rh-st ${ok?'rh-st-ok':'rh-st-warn'}">${c.last_seen_at?(ok?'Conectado':'Sem contato'):'Aguardando o 1º contato'}</span><small class="rh-sub">${c.last_seen_at?'Último contato '+esc(rhAgo(c.last_seen_at)):'Instale o coletor no computador da granja'}${c.last_nsr?' · NSR '+esc(c.last_nsr):''}${c.pendentes?` · <b>${c.pendentes}</b> arquivo(s) a importar`:''}</small><button type="button" class="table-action" data-rh="colNew" data-id="${esc(r._id)}">Nova chave / baixar coletor</button> <button type="button" class="table-action" data-rh="colOff" data-id="${esc(c.id)}">Desligar</button>`;}
+function rhConexPage(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='Removido');if(!rhCol.list||Date.now()-rhCol.at>30000)rhColLoad().then(()=>{if(page==='Conexão com o sistema de ponto')rhConexPage();});rhColKick();
+ const lastImp=rhList('Ponto importações').map(i=>i['Período até']).filter(Boolean).sort().pop();
+ content.innerHTML=rhPnbBar()+shellHero('Conexão com o sistema de ponto','Relógios (REP) da granja e o coletor automático: um programa no computador da granja busca o AFD no relógio e envia para o AgroVelyx sozinho, de 15 em 15 minutos.','RH / Relógio de ponto')+
+ `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="relNew">+ Cadastrar relógio</button><button type="button" class="secondary-button" data-rh="colSync">Importar agora o que chegou</button><button type="button" class="secondary-button" data-rh="go" data-page="Carregar arquivo ponto">Carregar arquivo AFD à mão</button></div>
+ <section class="panel"><h3>Relógios (${rels.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Nome / local</th><th>Fabricante e modelo</th><th>Endereço IP</th><th>Última marcação</th><th>Coletor automático</th><th></th></tr></thead><tbody>
+ ${rels.map(r=>`<tr><td><b>${esc(r.Nome)}</b><small class="rh-sub">${esc(r.Local||'')}</small></td><td>${esc(r.Fabricante||'')} ${esc(r.Modelo||'')}<small class="rh-sub">${esc(r['Número de série']||'')}</small></td><td>${esc(r.IP||'')}${r.Porta?':'+esc(r.Porta):''}</td><td>${lastImp?v25BR(lastImp):'—'}</td><td>${rhColCell(r)}</td><td class="v25-nw"><button type="button" class="table-action" data-rh="relEdit" data-id="${esc(r._id)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="6">Nenhum relógio cadastrado. Cadastre o relógio da granja (ex.: Control iD iDClass, IP na rede da granja).</td></tr>'}</tbody></table></div></section>
+ <section class="panel"><h3>Como ligar o coletor automático</h3><ol>
+  <li>Cadastre o relógio com o <b>endereço IP</b> dele na rede da granja (aparece no menu do relógio, em Rede).</li>
+  <li>Clique em <b>Ligar coletor automático</b> e baixe o arquivo <b>coletor-agrovelyx.ps1</b>.</li>
+  <li>No <b>computador da granja que fica ligado</b> (mesma rede do relógio), crie a pasta <b>C:\\AgroVelyx</b> e salve o arquivo nela.</li>
+  <li>Abra o arquivo no Bloco de Notas e troque a <b>senha do administrador do relógio</b> na linha indicada. Salve.</li>
+  <li>No <b>Prompt de Comando</b>, cole o primeiro comando que aparece ao gerar a chave: ele faz a primeira coleta e mostra o resultado.</li>
+  <li>Depois cole o segundo comando: ele agenda a coleta de 15 em 15 minutos, mesmo sem ninguém logado no AgroVelyx.</li></ol>
+  ${(rhCol.unk||[]).length?`<p class="notice">Marcações do relógio com CPF sem cadastro no AgroVelyx: <b>${esc(rhCol.unk.slice(0,12).join(', '))}</b>${rhCol.unk.length>12?'…':''}. Cadastre o CPF no colaborador: as marcações entram sozinhas na próxima coleta (o arquivo espera até 7 dias).</p>`:''}
+  <p class="muted">O coletor só lê as marcações do relógio; ele não altera nada no relógio. A chave pode ser desligada aqui a qualquer momento. As marcações chegam por CPF (Portaria 671) e são ligadas ao funcionário pelo CPF, PIS, matrícula ou nome igual ao do cadastro.</p></section>`;}
+function rhColScript(o){const L=[
+'# Coletor AgroVelyx - relogio de ponto Control iD (iDClass)',
+'# Relogio: '+o.nome.replace(/[^\x20-\x7e]/g,'?'),
+'# Gerado em '+new Date().toLocaleString('pt-BR').replace(/[^\x20-\x7e]/g,' '),
+'#',
+'# >>> Troque apenas a SENHA do administrador do relogio na linha abaixo, se nao for admin <<<',
+'$RelogioSenha   = "admin"',
+'$RelogioUsuario = "admin"',
+'$RelogioIP      = "'+o.ip+'"',
+'$AgroVelyx      = "'+o.origin+'"',
+'$Chave          = "'+o.token+'"',
+'$DiasPrimeiraColeta = 60',
+'',
+'$ErrorActionPreference = "Stop"',
+'$Pasta = Split-Path -Parent $MyInvocation.MyCommand.Path',
+'$Log = Join-Path $Pasta "coletor-agrovelyx.log"',
+'function Log($m){ $l = (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "  " + $m; Add-Content -Path $Log -Value $l; Write-Host $l }',
+'',
+'if ($args -contains "instalar") {',
+'  $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " + $MyInvocation.MyCommand.Path',
+'  schtasks /Create /SC MINUTE /MO 15 /TN "Coletor AgroVelyx" /TR $cmd /F | Out-Null',
+'  Log "Coleta agendada de 15 em 15 minutos (tarefa: Coletor AgroVelyx)."',
+'  exit 0',
+'}',
+'',
+'[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
+'[Net.ServicePointManager]::Expect100Continue = $false',
+'# O relogio usa certificado autoassinado: aceita apenas para o IP do relogio',
+'if (-not ("AgvTrust" -as [type])) {',
+'Add-Type -TypeDefinition @"',
+'using System; using System.Net; using System.Net.Security; using System.Security.Cryptography.X509Certificates;',
+'public static class AgvTrust {',
+'  public static string Host = "";',
+'  public static bool Check(object s, X509Certificate c, X509Chain ch, SslPolicyErrors e) {',
+'    if (e == SslPolicyErrors.None) return true;',
+'    HttpWebRequest r = s as HttpWebRequest;',
+'    return r != null && r.RequestUri.Host == Host;',
+'  }',
+'  public static void Install(string h) { Host = h; ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(Check); }',
+'}',
+'"@',
+'}',
+'[AgvTrust]::Install($RelogioIP)',
+'',
+'$Auth = @{ Authorization = "Bearer " + $Chave }',
+'$Latin1 = [Text.Encoding]::GetEncoding(28591)',
+'$sessao = $null',
+'try {',
+'  $st = Invoke-RestMethod -Uri ($AgroVelyx + "/api/ponto/coletor/status") -Headers $Auth -Method Get',
+'  $ultimo = [int64]$st.ultimoNSR',
+'  $login = Invoke-RestMethod -Uri ("https://" + $RelogioIP + "/login.fcgi") -Method Post -ContentType "application/json" -Body (@{ login = $RelogioUsuario; password = $RelogioSenha } | ConvertTo-Json)',
+'  $sessao = $login.session',
+'  if (-not $sessao) { throw "O relogio recusou o login. Confira usuario e senha." }',
+'  if ($ultimo -gt 0) { $corpo = @{ initial_nsr = ($ultimo + 1) } }',
+'  else { $d = (Get-Date).AddDays(-$DiasPrimeiraColeta); $corpo = @{ initial_date = @{ day = $d.Day; month = $d.Month; year = $d.Year } } }',
+'  $r = Invoke-WebRequest -UseBasicParsing -Uri ("https://" + $RelogioIP + "/get_afd.fcgi?session=" + $sessao + "&mode=671") -Method Post -ContentType "application/json" -Body ($corpo | ConvertTo-Json -Depth 3)',
+'  $texto = $Latin1.GetString($r.RawContentStream.ToArray())',
+'  $linhas = @($texto -split "`r?`n" | Where-Object { $_ -match "^\\d{9}[1-9]" -and $_.Substring(0,9) -ne "000000000" -and $_.Substring(0,9) -ne "999999999" } | Where-Object { [int64]$_.Substring(0,9) -gt $ultimo })',
+'  if ($linhas.Count -eq 0) { Log "Nada novo no relogio (ultimo NSR $ultimo)."; exit 0 }',
+'  $parte = New-Object System.Text.StringBuilder; $enviadas = 0',
+'  function Enviar($txt) {',
+'    $b = [Text.Encoding]::UTF8.GetBytes($txt)',
+'    $res = Invoke-RestMethod -Uri ($AgroVelyx + "/api/ponto/coletor/afd") -Headers $Auth -Method Post -ContentType "text/plain; charset=utf-8" -Body $b',
+'    return [int]$res.recebidas',
+'  }',
+'  foreach ($l in $linhas) {',
+'    [void]$parte.AppendLine($l)',
+'    if ($parte.Length -gt 700000) { $enviadas += Enviar $parte.ToString(); $parte.Clear() | Out-Null }',
+'  }',
+'  if ($parte.Length -gt 0) { $enviadas += Enviar $parte.ToString() }',
+'  Log ("Enviadas " + $enviadas + " linha(s) do AFD para o AgroVelyx.")',
+'} catch {',
+'  Log ("ERRO: " + $_.Exception.Message)',
+'  exit 1',
+'} finally {',
+'  if ($sessao) { try { Invoke-RestMethod -Uri ("https://" + $RelogioIP + "/logout.fcgi?session=" + $sessao) -Method Post -ContentType "application/json" -Body "{}" | Out-Null } catch {} }',
+'}'];
+ return '\ufeff'+L.join('\r\n')+'\r\n';}
+async function rhColNew(relId){const r=rhList(RH_REL).find(x=>x._id===relId);if(!r)return;
+ if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(String(r.IP||'').trim()))return notify('Cadastre primeiro o endereço IP do relógio (botão Editar).',true);
+ const had=(rhCol.list||[]).some(x=>x.relogio_id===relId&&x.active);
+ if(had&&!confirm('Gerar uma chave nova desliga a chave anterior deste relógio. O coletor instalado vai parar até você trocar o arquivo. Continuar?'))return;
+ let res;try{res=await api('/api/rh/coletor/criar',{method:'POST',body:JSON.stringify({relogioId:relId,nome:r.Nome})});}catch(e){return notify(e.message,true);}
+ const script=rhColScript({nome:r.Nome||'',ip:String(r.IP).trim(),origin:location.origin,token:res.token});
+ const url=URL.createObjectURL(new Blob([script],{type:'text/plain;charset=utf-8'}));
+ const cmdRun='powershell -NoProfile -ExecutionPolicy Bypass -File C:\\AgroVelyx\\coletor-agrovelyx.ps1';const cmd=cmdRun+' instalar';
+ rhModal('rh-col','Coletor automático · '+(r.Nome||''),`<p>Chave criada. <b>Baixe o coletor agora</b>: a chave fica dentro do arquivo e não aparece de novo.</p>
+  <p><a class="primary-button" href="${url}" download="coletor-agrovelyx.ps1">⬇ Baixar coletor-agrovelyx.ps1</a></p>
+  <ol><li>No computador da granja, crie a pasta <b>C:\\AgroVelyx</b> e salve o arquivo nela (sem espaços no caminho).</li><li>Abra no Bloco de Notas e, se a senha do relógio não for <b>admin</b>, troque na linha <code>$RelogioSenha</code>. Salve.</li><li>Abra o <b>Prompt de Comando</b> e cole este comando para a <b>primeira coleta</b> (últimos 60 dias):<br><code class="rh-code">${esc(cmdRun)}</code> <button type="button" class="table-action" data-rh="colCopy" data-t="${esc(cmdRun)}">Copiar</button></li><li>Se aparecer "Enviadas ... linha(s)", deu certo. Para <b>agendar de 15 em 15 minutos</b>, cole:<br><code class="rh-code">${esc(cmd)}</code> <button type="button" class="table-action" data-rh="colCopy" data-t="${esc(cmd)}">Copiar</button></li></ol>
+  <p class="muted"><small>Relógio ${esc(r.IP)} · o histórico da coleta fica em C:\\AgroVelyx\\coletor-agrovelyx.log.</small></p>`,
+ `<button type="button" class="primary-button" data-v25="close" data-target="rh-col">Pronto</button>`,true);
+ await rhColLoad(true);if(page==='Conexão com o sistema de ponto')rhConexPage();}
+/* Importa sozinho os arquivos que o coletor mandou */
+async function rhColSync(manual){if(rhCol.busy)return;rhCol.busy=true;rhCol.last=Date.now();rhCol.unk=[];let tot=0,files=0;
+ try{const r=await api('/api/rh/coletor/pendentes');for(const f of (r.arquivos||[])){const res=rhParseAfd(f.content||'');
+   if(!res.rows.length){await api('/api/rh/coletor/importado',{method:'POST',body:JSON.stringify({id:f.id,status:'Sem marcações novas',resumo:'Sem marcações no envio'})});continue;}
+   const B=rhPontoBuild(res,{strict:true});const nId=[...B.per.values()].reduce((a,m)=>a+Object.values(m).reduce((x,t)=>x+t.length,0),0);
+   /* CPF ainda sem cadastro: o arquivo fica esperando até 7 dias, para entrar assim que o CPF for cadastrado */
+   const waitUnk=B.unk.size>0&&(Date.now()-new Date(String(f.received_at).replace(' ','T')+'Z'))<7*864e5;
+   if(!nId&&waitUnk){rhCol.unk=[...B.unk.keys()].map(id=>res.people?.get(id)?`${res.people.get(id)} (${id})`:id);continue;}
+   if(!nId){await api('/api/rh/coletor/importado',{method:'POST',body:JSON.stringify({id:f.id,status:'Sem marcações novas',resumo:`${res.rows.length} marcação(ões) já importadas ou sem cadastro (${B.unk.size})`})});continue;}
+   const {imp}=await rhPontoCommit(B,{name:`Coletor automático · ${f.relogio_nome||'relógio'} · NSR ${f.nsr_from||''}–${f.nsr_to||''}`,extra:{Origem:'Coletor automático','Lançado por':'Coletor automático'}});
+   if(waitUnk){rhCol.unk=[...B.unk.keys()];tot+=nId;files++;continue;}
+   await api('/api/rh/coletor/importado',{method:'POST',body:JSON.stringify({id:f.id,status:'Importado',importId:imp._id,resumo:`${nId} marcação(ões) de ${B.per.size} colaborador(es)`})});tot+=nId;files++;}
+  if(tot){notify(`Coletor automático: ${tot} marcação(ões) nova(s) importada(s).`);rhCol.at=0;render();}else if(manual)notify('Nenhum arquivo novo do coletor para importar.');
+ }catch(e){if(manual)notify('Coletor: '+e.message,true);}finally{rhCol.busy=false;}}
+function rhColKick(){if(typeof sessionUser==='undefined'||!sessionUser||Date.now()-rhCol.last<180000)return;setTimeout(()=>rhColSync(false),400);}
+window.addEventListener('click',async e=>{const b=e.target.closest('[data-rh="colNew"],[data-rh="colOff"],[data-rh="colSync"],[data-rh="colCopy"]');if(!b)return;e.stopImmediatePropagation();
+ if(b.dataset.rh==='colNew')return rhColNew(b.dataset.id);
+ if(b.dataset.rh==='colSync')return rhColSync(true);
+ if(b.dataset.rh==='colCopy'){try{await navigator.clipboard.writeText(b.dataset.t);notify('Comando copiado.');}catch{notify('Selecione o comando e copie.',true);}return;}
+ if(b.dataset.rh==='colOff'){if(!confirm('Desligar este coletor? O programa no computador da granja para de enviar até você gerar uma chave nova.'))return;try{await api('/api/rh/coletor/revogar',{method:'POST',body:JSON.stringify({id:b.dataset.id})});await rhColLoad(true);render();notify('Coletor desligado.');}catch(err){notify(err.message,true);}}},true);

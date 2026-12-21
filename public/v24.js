@@ -288,7 +288,7 @@ renderPIA=function(){v24OldPIA();const a=v24Recs('Animais e lotes').find(x=>x._i
 /* ============================ Roteamento ============================ */
 const V24_PAGES={'Importar do S4':v24ImportPage,'Inconsistências':v24InconsistencyPage,'Inspeção de leitoas':v24InspectionPage,'Mapa de produção':v24MapPage,'Entrada de NF-e (XML)':v24NfePage,'Estoque de insumos':()=>v24StockPage(),'Farmácia (estoque)':()=>v24StockPage('Farmácia')};
 const v24OldRenderRecords=renderRecords;renderRecords=function(){if(V24_PAGES[page])return V24_PAGES[page]();if(page!=='Farmácia (estoque)'&&v24State.stockArea==='Farmácia'&&page!=='Estoque de insumos')v24State.stockArea='Todos';return v24OldRenderRecords();};
-document.getElementById('current-title')&&(document.title='AGROVELYX Suínos 3.0.4 | Stratéchne');
+document.getElementById('current-title')&&(document.title='AGROVELYX Suínos 3.0.2 | Stratéchne');
 
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.v24Export!==undefined){const f=v24State.importFiles[Number(t.dataset.v24Export)];if(f&&t.value){f.exportDate=t.value;f.parsed=v24ParseS4(f.kind,f.rows,f.exportDate);f.summary=v24Summary(f.parsed);}return;}
  if(t.dataset.v24Nfe){const nf=v24State.nfe[Number(t.dataset.i)],it=nf?.items[Number(t.dataset.j)];if(!it)return;const k=t.dataset.v24Nfe;if(k==='category'){it.category=t.value;const g=v24GuessFactor(it,it.category);if(!it.learned){it.factor=g.factor;it.baseUnit=g.base;it.factorOk=g.ok;}if(it.category==='Ingrediente de ração'){it.baseUnit='kg';if(!/^(KG|KGS)$/i.test(it.unit)&&!g.ok)it.factorOk=false;}it.targetName=it.targetName||v24SuggestName(it);render();}else{it[k]=k==='factor'?t.value:t.value.trim();if(k==='factor'){it.factorOk=Number(t.value)>0;it.confirmed=true;render();}}}},true);
