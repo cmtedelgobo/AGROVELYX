@@ -147,7 +147,7 @@ async function nfeList(db,u,can){
  const inv=(await db.prepare("SELECT i.id,i.access_key,i.number,i.series,i.issue_date,i.supplier_name,i.supplier_doc,i.total_value,i.items_count,i.status,i.imported_at,(SELECT COALESCE(SUM(CASE WHEN lower(it.base_unit)='kg' THEN it.base_qty WHEN upper(it.unit) IN ('KG','KGS') THEN it.quantity ELSE 0 END),0) FROM agv24_invoice_items it WHERE it.invoice_id=i.id) AS items_kg FROM agv24_invoices i WHERE i.organization_id=? AND i.farm_id=? ORDER BY i.imported_at DESC LIMIT 2000").bind(u.organization_id,u.farm_id).all()).results;
  // 3.0.3: pesagem (ticket da balança), transportador e placa de cada nota
  const pes=new Map();for(const r of await recordsOf(db,u,NFE_WEIGH))pes.set(r.value['Invoice ID'],r.value);
- for(const x of inv){const w=pes.get(x.id)||{};x.note_kg=Number(w['Peso da nota (kg)'])>0?Number(w['Peso da nota (kg)']):x.items_kg;x.ticket=w['Número do ticket']||'';x.scale_kg=w['Peso na balança (kg)']===''||w['Peso na balança (kg)']==null?null:Number(w['Peso na balança (kg)']);x.carrier=w.Transportador||'';x.freight_mode=w['Modalidade do frete']||'';x.freight=w['Valor do frete (R$)']==null||w['Valor do frete (R$)']===''?null:Number(w['Valor do frete (R$)']);x.plate=w.Placa||'';x.diff_kg=x.scale_kg!=null&&x.note_kg>0?round(x.scale_kg-x.note_kg,3):null;}
+ for(const x of inv){const w=pes.get(x.id)||{};x.note_kg=Number(w['Peso da nota (kg)'])>0?Number(w['Peso da nota (kg)']):x.items_kg;x.ticket=w['Número do ticket']||'';x.scale_kg=w['Peso na balança (kg)']===''||w['Peso na balança (kg)']==null?null:Number(w['Peso na balança (kg)']);x.carrier=w.Transportador||'';x.freight_mode=w['Modalidade do frete']||'';x.service_date=w['Data do serviço']||'';x.freight=w['Valor do frete (R$)']==null||w['Valor do frete (R$)']===''?null:Number(w['Valor do frete (R$)']);x.plate=w.Placa||'';x.diff_kg=x.scale_kg!=null&&x.note_kg>0?round(x.scale_kg-x.note_kg,3):null;}
  return ok({invoices:inv});
 }
 /* 3.0.3: ticket da balança, peso recebido, transportador e placa de uma nota lançada (sem SQL: fica em erp_records) */
@@ -167,7 +167,7 @@ async function nfeWeigh(req,db,u,can){
  const now=new Date().toISOString();
  const v={...prev,_id:id,'Invoice ID':inv.id,'Chave de acesso':inv.access_key,Nota:`${inv.number||''}${inv.series?'/'+inv.series:''}`,Fornecedor:inv.supplier_name||'',
   'Número do ticket':has('ticket')?clean(b.ticket,40):(prev['Número do ticket']||''),'Peso na balança (kg)':scale??null,'Peso da nota (kg)':noteKg,
-  Transportador:has('carrier')?clean(b.carrier,120):(prev.Transportador||''),'Modalidade do frete':has('freightMode')?clean(b.freightMode,60):(prev['Modalidade do frete']||''),'Valor do frete (R$)':has('freight')?(b.freight===''||b.freight==null||!(num(b.freight)>=0)?null:round(num(b.freight),2)):(prev['Valor do frete (R$)']??null),Placa:has('plate')?clean(b.plate,10).toUpperCase():(prev.Placa||''),
+  Transportador:has('carrier')?clean(b.carrier,120):(prev.Transportador||''),'Data do serviço':has('serviceDate')?(isoDate(b.serviceDate)?b.serviceDate:''):(prev['Data do serviço']||''),'Modalidade do frete':has('freightMode')?clean(b.freightMode,60):(prev['Modalidade do frete']||''),'Valor do frete (R$)':has('freight')?(b.freight===''||b.freight==null||!(num(b.freight)>=0)?null:round(num(b.freight),2)):(prev['Valor do frete (R$)']??null),Placa:has('plate')?clean(b.plate,10).toUpperCase():(prev.Placa||''),
   'Registrado por':u.username,_created:prev._created||now,_updated:now};
  const items=(await db.prepare("SELECT COALESCE(SUM(CASE WHEN lower(base_unit)='kg' THEN base_qty WHEN upper(unit) IN ('KG','KGS') THEN quantity ELSE 0 END),0) kg FROM agv24_invoice_items WHERE invoice_id=?").bind(inv.id).first())?.kg||0;
  const nk=Number(v['Peso da nota (kg)'])>0?Number(v['Peso da nota (kg)']):items;v['Diferença (kg)']=v['Peso na balança (kg)']!=null&&nk>0?round(Number(v['Peso na balança (kg)'])-nk,3):null;
@@ -200,6 +200,45 @@ async function nfeDelete(req,db,u,can){
  st.push(auditStmt(db,u,'Entrada de NF-e (XML)','agv24_invoices',inv.id,'NFE_DELETE'));
  await db.batch(st);
  return ok({ok:true,purchases:pur,contas:openC,keptPaid:kept,number:inv.number});
+}
+/* 3.0.3.2: combinar fornecedores duplicados da fábrica e excluir fornecedor sem movimento */
+const SUP='Fornecedores da fábrica',ING='Ingredientes por fornecedor';
+async function supMerge(req,db,u,can){
+ if(!await can(SUP))return fail('Sem permissão para alterar fornecedores.',403);
+ const b=await req.json();const keepId=clean(b.keepId,100);const drops=[...new Set((Array.isArray(b.mergeIds)?b.mergeIds:[]).map(x=>clean(x,100)))].filter(x=>x&&x!==keepId);
+ if(!keepId||!drops.length)return fail('Escolha o fornecedor que fica e pelo menos um para juntar nele.');
+ const sups=await recordsOf(db,u,SUP);const keep=sups.find(r=>r.id===keepId);if(!keep)return fail('Fornecedor principal não encontrado.',404);
+ const dropRecs=drops.map(id=>sups.find(r=>r.id===id));if(dropRecs.some(x=>!x))return fail('Fornecedor a juntar não encontrado.',404);
+ const F=u.farm_id,O=u.organization_id,now=new Date().toISOString(),st=[];const kName=keep.value.Nome||keep.value['Nome / razão social']||'';
+ const kv={...keep.value};for(const d of dropRecs)for(const [k,v] of Object.entries(d.value)){if(k.startsWith('_'))continue;if((kv[k]===undefined||kv[k]===''||kv[k]===null)&&v!==''&&v!=null)kv[k]=v;}
+ kv._updated=now;kv['Combinado com']=[...(Array.isArray(kv['Combinado com'])?kv['Combinado com']:[]),...dropRecs.map(d=>d.value.Nome||d.id)];
+ st.push(db.prepare('UPDATE erp_records SET payload_json=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND farm_id=? AND organization_id=?').bind(JSON.stringify(kv),u.user_id,keepId,F,O));
+ const ings=await recordsOf(db,u,ING);const keepIng=new Map(ings.filter(r=>r.value['Fornecedor ID']===keepId).map(r=>[norm(r.value['Nome do ingrediente']),r.id]));const remap=new Map();let movedIng=0;
+ for(const r of ings.filter(r=>drops.includes(r.value['Fornecedor ID']))){const n=norm(r.value['Nome do ingrediente']);
+  if(keepIng.has(n)){remap.set(r.id,keepIng.get(n));st.push(db.prepare('DELETE FROM erp_records WHERE id=? AND farm_id=? AND organization_id=?').bind(r.id,F,O));}
+  else{keepIng.set(n,r.id);movedIng++;st.push(db.prepare('UPDATE erp_records SET payload_json=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND farm_id=? AND organization_id=?').bind(JSON.stringify({...r.value,'Fornecedor ID':keepId,Fornecedor:kName,_updated:now}),u.user_id,r.id,F,O));}}
+ const ph=drops.map(()=>'?').join(',');const rk=[...remap.keys()];
+ const refs=(await db.prepare(`SELECT id,record_type,payload_json FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type NOT IN (?,?) AND (json_extract(payload_json,'$."Fornecedor ID"') IN (${ph})${rk.length?` OR json_extract(payload_json,'$."Ingrediente ID"') IN (${rk.map(()=>'?').join(',')})`:''})`).bind(O,F,SUP,ING,...drops,...rk).all()).results;
+ for(const r of refs){let v;try{v=JSON.parse(r.payload_json);}catch{continue;}if(drops.includes(v['Fornecedor ID'])){v['Fornecedor ID']=keepId;v.Fornecedor=kName;}if(remap.has(v['Ingrediente ID']))v['Ingrediente ID']=remap.get(v['Ingrediente ID']);v._updated=now;st.push(db.prepare('UPDATE erp_records SET payload_json=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND farm_id=? AND organization_id=?').bind(JSON.stringify(v),u.user_id,r.id,F,O));}
+ st.push(db.prepare(`UPDATE agv23_ingredient_lots SET supplier_id=? WHERE farm_id=? AND supplier_id IN (${ph})`).bind(keepId,F,...drops));
+ st.push(db.prepare(`UPDATE agv23_production_ingredients SET supplier_id=? WHERE supplier_id IN (${ph}) AND order_id IN (SELECT id FROM agv23_production_orders WHERE farm_id=?)`).bind(keepId,...drops,F));
+ st.push(db.prepare(`DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type=? AND id IN (${ph})`).bind(O,F,SUP,...drops));
+ st.push(auditStmt(db,u,SUP,'erp_records',keepId,'SUPPLIER_MERGE'));
+ await db.batch(st);
+ return ok({ok:true,keep:keepId,merged:drops.length,records:refs.length,ingredientsMoved:movedIng,ingredientsUnified:remap.size});
+}
+async function supDelete(req,db,u,can){
+ if(!await can(SUP))return fail('Sem permissão para alterar fornecedores.',403);
+ const b=await req.json();const id=clean(b.id,100);const F=u.farm_id,O=u.organization_id;
+ const sup=await db.prepare('SELECT id FROM erp_records WHERE id=? AND farm_id=? AND organization_id=? AND record_type=?').bind(id,F,O,SUP).first();if(!sup)return fail('Fornecedor não encontrado.',404);
+ const ingIds=(await db.prepare("SELECT id FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type=? AND json_extract(payload_json,'$.\"Fornecedor ID\"')=?").bind(O,F,ING,id).all()).results.map(r=>r.id);
+ const ids=[id,...ingIds];const ph=ids.map(()=>'?').join(',');
+ const used=await db.prepare(`SELECT COUNT(*) n FROM erp_records WHERE organization_id=? AND farm_id=? AND id NOT IN (${ph}) AND (json_extract(payload_json,'$."Fornecedor ID"') IN (${ph}) OR json_extract(payload_json,'$."Ingrediente ID"') IN (${ph}))`).bind(O,F,...ids,...ids,...ids).first();
+ const lots=await db.prepare('SELECT COUNT(*) n FROM agv23_ingredient_lots WHERE farm_id=? AND supplier_id=?').bind(F,id).first();
+ const n=(used?.n||0)+(lots?.n||0);
+ if(n>0)return fail(`Este fornecedor tem ${n} lançamento(s) (compras, notas, contratos ou lotes). Para não perder o histórico, use "Combinar" para juntar com o fornecedor certo, ou "Inativar".`,409);
+ await db.batch([db.prepare(`DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND id IN (${ph})`).bind(O,F,...ids),auditStmt(db,u,SUP,'erp_records',id,'SUPPLIER_DELETE')]);
+ return ok({ok:true,deleted:ids});
 }
 async function nfeDetail(db,u,url,can){
  if(!await can('Entrada de NF-e (XML)','read')&&!await can('Entrada de NF-e (XML)'))return fail('Sem permissão.',403);
@@ -256,6 +295,8 @@ export async function handleV24(req,db,u,url){
   if(p==='/api/v24/nfe/list'&&m==='GET')return await nfeList(db,u,can);
   if(p==='/api/v24/nfe/weigh'&&m==='POST')return await nfeWeigh(req,db,u,can);
   if(p==='/api/v24/nfe/delete'&&m==='POST')return await nfeDelete(req,db,u,can);
+  if(p==='/api/v24/suppliers/merge'&&m==='POST')return await supMerge(req,db,u,can);
+  if(p==='/api/v24/suppliers/delete'&&m==='POST')return await supDelete(req,db,u,can);
   if(p==='/api/v24/nfe/detail'&&m==='GET')return await nfeDetail(db,u,url,can);
   if(p==='/api/v24/nfe/map'&&m==='GET')return await nfeMap(db,u,url);
   if(p==='/api/v24/stock'&&m==='GET')return await stockView(db,u,can);

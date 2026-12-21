@@ -133,3 +133,39 @@ Os comandos só criam tabelas (`CREATE ... IF NOT EXISTS`): não apagam nem alte
 
 Sem SQL novo: o ticket fica em `erp_records` (tipo "Pesagens de NF-e").
 Arquivos: os mesmos da 3.0.3 (`public/` e `src/v24.js`). Rodapé: **Versão 3.0.3.1**.
+
+---
+
+# 3.0.3.2: frete FOB vira conta a pagar ao transportador
+
+Quando a nota tem frete **FOB** (por conta da granja) e você informa o **valor do frete**, o sistema gera **mais uma conta a pagar**, em nome do **transportador**, com:
+- Descrição: "Frete NF 615/920 — ROSNEI RIBEIRO · placa CPR7I87 · FOB"
+- Número do documento: "Frete NF 615/920"
+- NF-e referente, transportador, placa, **data do serviço**, CIF/FOB e valor
+- Vencimento = data do serviço (confira e ajuste no Contas a pagar)
+- Centro de custo: "Frete de insumos"
+
+Como funciona:
+- **Onde gera:** na importação de PDF (data do serviço = data da nota) e no botão **Informar/Alterar ticket** (lá a data do serviço é editável).
+- **Ao alterar o valor depois:** a conta do frete é atualizada, se ainda estiver em aberto.
+- **Frete CIF** (já embutido no preço da nota): não gera conta.
+- **Ao excluir a nota:** a conta do frete em aberto sai junto.
+
+Rodapé: **Versão 3.0.3.2**. Mesmos arquivos, sem SQL.
+
+---
+
+# 3.0.3.3: excluir e combinar fornecedores da fábrica
+
+Em **Fábrica de Ração › Fornecedores da fábrica**:
+- **Combinar fornecedores**: botão no topo da tela. Quando o sistema encontra dois cadastros com o mesmo CPF/CNPJ ou o mesmo nome, também aparece o aviso "Parecem duplicados", com um botão **Combinar**.
+  - Você marca qual cadastro **fica** e quais **juntar** nele.
+  - Ingredientes, compras, notas, contratos e lotes do estoque passam para o que fica.
+  - Ingrediente com o mesmo nome vira um só.
+  - Os campos vazios do que fica são completados com os dos outros.
+  - Os duplicados são apagados.
+- **Excluir**: botão em cada fornecedor. Só funciona se o fornecedor não tiver nenhum lançamento (compra, nota, contrato ou lote). Se tiver, use Combinar ou Inativar, para não perder o histórico.
+
+**Correção:** com "Dar entrada no estoque" marcado, a importação de PDF agora lança uma nota por vez. Lançar várias notas ao mesmo tempo podia cadastrar o mesmo fornecedor novo duas vezes (foi o que duplicou o "SIDNEI ALBERTI E OUTROS").
+
+Arquivo novo: `public/fornecedores.js`. Rodapé: **Versão 3.0.3.3**. Sem SQL.

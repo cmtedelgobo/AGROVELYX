@@ -153,7 +153,7 @@ function nfpNoteKg(h,items){if(Number(h.netWeight)>0)return Number(h.netWeight);
 const nfpKg=n=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:3})+' kg';
 function nfpDiff(note,scale){if(!(Number(note)>0)||scale==null||scale===''||!Number.isFinite(Number(scale)))return null;const d=Math.round((Number(scale)-Number(note))*1000)/1000;return {kg:d,pct:Math.round(d/Number(note)*10000)/100};}
 function nfpDiffHtml(d){if(!d)return '';const cls=d.kg<0?'nfp-neg':d.kg>0?'nfp-pos':'';return `<small class="${cls}">Diferença: <b>${d.kg>0?'+':''}${nfpKg(d.kg)}</b> (${d.pct>0?'+':''}${d.pct.toLocaleString('pt-BR')}%)</small>`;}
-function nfpTranspHtml(r,dis){const h=r.nf.header;return `<input placeholder="transportador" value="${esc(h.carrier||'')}" data-nfp-f="carrier" data-i="${r.seq}" ${dis}><input class="nfp-plate" placeholder="placa" value="${esc(h.plate||'')}" data-nfp-f="plate" data-i="${r.seq}" ${dis}><select class="nfp-fmode" data-nfp-f="fmode" data-i="${r.seq}" ${dis}><option value="">frete: não lido</option>${Object.values(NFP_FRETE).map(v=>`<option ${v===h.freightMode?'selected':''}>${esc(v)}</option>`).join('')}</select><input type="number" step="0.01" min="0" class="nfp-freight" placeholder="frete R$" value="${h.freight??''}" data-nfp-f="freight" data-i="${r.seq}" ${dis}>`;}
+function nfpTranspHtml(r,dis){const h=r.nf.header;return `<input placeholder="transportador" value="${esc(h.carrier||'')}" data-nfp-f="carrier" data-i="${r.seq}" ${dis}><input class="nfp-plate" placeholder="placa" value="${esc(h.plate||'')}" data-nfp-f="plate" data-i="${r.seq}" ${dis}><select class="nfp-fmode" data-nfp-f="fmode" data-i="${r.seq}" ${dis}><option value="">frete: não lido</option>${Object.values(NFP_FRETE).map(v=>`<option ${v===h.freightMode?'selected':''}>${esc(v)}</option>`).join('')}</select><input type="number" step="0.01" min="0" class="nfp-freight" placeholder="frete R$" value="${h.freight??''}" data-nfp-f="freight" data-i="${r.seq}" ${dis}><small class="muted">${nfpFreightPays(h.freightMode)?'frete com valor gera conta a pagar ao transportador':'CIF: frete já está no preço da nota'}</small>`;}
 function nfpScaleHtml(r,dis){const h=r.nf.header;const note=nfpNoteKg(h,r.nf.items);return `<input class="nfp-ticket" placeholder="nº do ticket" value="${esc(h.ticket||'')}" data-nfp-f="ticket" data-i="${r.seq}" ${dis}><input type="number" step="any" min="0" class="nfp-scale" placeholder="peso na balança (kg)" value="${h.scaleKg??''}" data-nfp-f="scale" data-i="${r.seq}" ${dis}><small class="muted">Nota: ${nfpKg(note)}</small><span data-nfp-diff="${r.seq}">${nfpDiffHtml(nfpDiff(note,h.scaleKg))}</span>`;}
 
 /* ============================ Edição na tabela ============================ */
@@ -168,7 +168,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest?.('#nfp-mo
  else if(f==='carrier')h.carrier=t.value.trim();else if(f==='plate'){h.plate=t.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');t.value=h.plate;}
  else if(f==='ticket')h.ticket=t.value.trim();
  else if(f==='freight')h.freight=t.value===''?null:Number(t.value);
- else if(f==='fmode')h.freightMode=t.value;
+ else if(f==='fmode'){h.freightMode=t.value;nfpDrawRow(r);}
  else if(f==='scale'){h.scaleKg=t.value===''?null:Number(t.value);const sp=document.querySelector(`[data-nfp-diff="${r.seq}"]`);if(sp)sp.innerHTML=nfpDiffHtml(nfpDiff(nfpNoteKg(h,r.nf.items),h.scaleKg));}
  else if(f==='venc'){const d=r.nf.dups[Number(t.dataset.j)];if(d)d.venc=t.value;}
  else if(f==='key'){const k=nfpDig(t.value);if(!nfpKeyOk(k)){notify('Chave inválida: precisa ter 44 dígitos e o dígito verificador certo.',true);return;}const ki=nfpKeyInfo(k);h.accessKey=k;h.number=ki.number;h.series=ki.series;if(!h.supplierDoc){h.supplierDoc=ki.doc;h.supplierDocFormatted=nfpFmtDoc(ki.doc);}nfpRefreshFlags();nfpDrawRow(r);}
@@ -210,8 +210,8 @@ async function nfpLaunchRow(r){const nf=r.nf,h=nf.header;const info=[];const C=N
  const party=C?h.supplierName:h.destName;if(!party)throw Error(`informe o ${C?'fornecedor':'comprador'}`);
  const desc=nfpDescOf(nf.items);
  if(C){if(NFP.opt.estoque){info.push(await nfpStock(r));
-   try{await api('/api/v24/nfe/weigh',{method:'POST',body:JSON.stringify({invoiceId:r.invoiceId||'',accessKey:h.accessKey,ticket:h.ticket||'',scaleKg:h.scaleKg??'',carrier:h.carrier||'',plate:h.plate||'',freight:h.freight??'',freightMode:h.freightMode||'',noteKg:nfpNoteKg(h,nf.items)||''})});if(h.ticket||h.scaleKg!=null)info.push('ticket registrado');}catch(e){info.push('ticket não gravado: '+e.message);}}
-  if(NFP.opt.contas){const cat=nf.items[0]?.category;const centro=cat?(typeof V24_CAT_AREA!=='undefined'&&V24_CAT_AREA[cat]&&V24_CAT_AREA[cat]!=='—'?V24_CAT_AREA[cat]:''):'';const n=await nfpCreateParcels('pagar',{key:h.accessKey,number:h.number,series:h.series,issueDate:h.issueDate,party,partyDoc:h.supplierDoc,total:Number(h.totalValue),desc,dups:nf.dups,file:r.file.name,origin:'PDF',centro});info.push(n?`${n} conta(s) a pagar`:'contas a pagar já existiam');}}
+   try{await api('/api/v24/nfe/weigh',{method:'POST',body:JSON.stringify({invoiceId:r.invoiceId||'',accessKey:h.accessKey,ticket:h.ticket||'',scaleKg:h.scaleKg??'',carrier:h.carrier||'',plate:h.plate||'',freight:h.freight??'',freightMode:h.freightMode||'',serviceDate:h.issueDate||'',noteKg:nfpNoteKg(h,nf.items)||''})});if(h.ticket||h.scaleKg!=null)info.push('ticket registrado');}catch(e){info.push('ticket não gravado: '+e.message);}}
+  if(NFP.opt.contas){const cat=nf.items[0]?.category;const centro=cat?(typeof V24_CAT_AREA!=='undefined'&&V24_CAT_AREA[cat]&&V24_CAT_AREA[cat]!=='—'?V24_CAT_AREA[cat]:''):'';const n=await nfpCreateParcels('pagar',{key:h.accessKey,number:h.number,series:h.series,issueDate:h.issueDate,party,partyDoc:h.supplierDoc,total:Number(h.totalValue),desc,dups:nf.dups,file:r.file.name,origin:'PDF',centro});info.push(n?`${n} conta(s) a pagar`:'contas a pagar já existiam');const fr=await nfpUpsertFreight({key:h.accessKey,number:h.number,series:h.series,issueDate:h.issueDate,serviceDate:h.issueDate,freight:h.freight,mode:h.freightMode,carrier:h.carrier,plate:h.plate,supplier:h.supplierName});if(fr)info.push(fr);}}
  else{const one=nf.items.length===1?nf.items[0]:null;
   if(NFP.opt.receitas&&!nfpRecs('Outras receitas').some(x=>h.accessKey&&x['Chave de acesso']===h.accessKey)){
    const rec={Categoria:(typeof agvRecCategory==='function'?agvRecCategory(nf.items.map(x=>x.description).join(' ')):'')||'Outros',Descrição:desc||'Venda com NF-e','Data da venda':h.issueDate,'Cliente / comprador':party,Quantidade:one?one.quantity:'',Unidade:one&&typeof agvRecUnit==='function'?agvRecUnit(one.unit):'','Valor unitário (R$)':one?one.unitValue:'','Valor (R$)':Number(h.totalValue),'Nota fiscal':h.number?`${h.number}${h.series?'/'+h.series:''}`:'',Situação:'Em aberto','Chave de acesso':h.accessKey||'','Documento do comprador':nfpFmtDoc(h.destDoc||''),Observações:`Importado do PDF ${r.file.name}`,'Registrado por':(typeof sessionUser!=='undefined'&&sessionUser?.username)||''};
@@ -224,7 +224,7 @@ async function nfpLaunch(btn){const sel=NFP.rows.filter(r=>r.on&&r.nf&&r.state!=
  if(NFP.mode==='entrada'&&NFP.opt.estoque){try{await api('/api/v24/nfe/list');}catch(e){if(/migra/i.test(e.message))return notify('Para dar entrada no estoque, execute antes a migração 017 no D1 (veja as instruções da atualização). Ou desmarque “Dar entrada no estoque” e lance só as contas a pagar.',true);}}
  NFP.launching=true;nfpDrawHead();let ok=0,fail=0;const queue=[...sel];
  const one=async()=>{for(let r;(r=queue.shift());){try{r.launchInfo=await nfpLaunchRow(r);r.launchError='';r.state='lancada';r.on=false;ok++;}catch(e){r.state='falhou';r.launchError='Não lançou: '+e.message;fail++;if(/migra/i.test(e.message)){queue.length=0;}}nfpDrawRow(r);nfpDrawHead();}};
- try{await Promise.all([one(),one(),one()]);}finally{NFP.launching=false;nfpRefreshFlags();nfpDrawBody();nfpDrawHead();
+ try{/* compras com estoque: uma por vez, para não duplicar o fornecedor novo */await Promise.all(NFP.mode==='entrada'&&NFP.opt.estoque?[one()]:[one(),one(),one()]);}finally{NFP.launching=false;nfpRefreshFlags();nfpDrawBody();nfpDrawHead();
   for(const r of NFP.rows)if(r.state==='falhou')r.state='lido';
   notify(`${ok} nota(s) lançada(s)${fail?` · ${fail} com erro (marcadas na tabela)`:''}.`,!!fail);if(typeof v24State!=='undefined'){v24State.invoices=null;v24State.stock=null;v24State.fabStock=null;}}}
 
@@ -273,6 +273,18 @@ function nfpExportInvoices(kind){const inv=typeof v24State!=='undefined'&&Array.
  if(kind==='csv'){const cell=x=>{const v=x&&typeof x==='object'?('d' in x?nfpBR(x.d):(x.n??'').toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:3})):String(x??'');return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};nfpDownload(new Blob(['\ufeff'+[cols,...rows].map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),name+'.csv');}
  else nfpDownload(nfpXlsx(cols,rows,'Notas lançadas'),name+'.xlsx');}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-nfp-inv]');if(!b)return;e.preventDefault();e.stopPropagation();nfpExportInvoices(b.dataset.nfpInv);},true);
+
+/* ===================== Frete FOB → conta a pagar ao transportador ===================== */
+const nfpFreightPays=m=>!m||!/^(CIF|Sem frete)/.test(m); /* FOB, terceiros ou não informado: a granja paga o transportador */
+async function nfpUpsertFreight(o){const type='Contas a pagar';const list=nfpRecs(type);const old=list.find(r=>o.key&&r['Chave de acesso']===o.key&&r.Parcela==='FRETE');
+ const v=Number(o.freight);const nf=`NF ${o.number||'s/n'}${o.series?'/'+o.series:''}`;
+ if(!(v>0)||!nfpFreightPays(o.mode)){if(old&&(!old.Situação||old.Situação==='Em aberto')&&!(v>0))return 'frete: sem valor';return '';}
+ const rec={Descrição:`Frete ${nf} — ${o.carrier||'transportador'}${o.plate?' · placa '+o.plate:''}${o.mode?' · '+o.mode.split(' —')[0]:''}`,Fornecedor:o.carrier||'Transportador',
+  'Número do documento':`Frete ${nf}`,'Valor (R$)':Math.round(v*100)/100,Vencimento:old?.Vencimento&&old.Vencimento!==old['Data do serviço']?old.Vencimento:(o.serviceDate||o.issueDate||new Date().toLocaleDateString('sv-SE')),
+  Situação:old?.Situação||'Em aberto','Centro de custo':'Frete de insumos','Chave de acesso':o.key||'',Parcela:'FRETE','NF-e referente':nf,Transportador:o.carrier||'',Placa:o.plate||'','Data do serviço':o.serviceDate||o.issueDate||'','Modalidade do frete':o.mode||'',
+  Observações:`Frete da ${nf} (${o.supplier||''}). Vencimento = data do serviço: confira.`,Origem:'Frete NF-e','Registrado por':(typeof sessionUser!=='undefined'&&sessionUser?.username)||''};
+ if(old){if(old.Situação&&old.Situação!=='Em aberto')return 'conta do frete já paga: não alterada';await storeSpecial(type,rec,old._id,old);return 'conta do frete atualizada';}
+ await storeSpecial(type,rec);return 'conta a pagar do frete gerada';}
 
 /* ===================== Notas em XML também geram contas ===================== */
 async function nfpPayablesFromXml(nf){try{const h=nf.header;const dups=nfpDupsFromXml(nf.xml||'');const cat=nf.items?.[0]?.category;const centro=cat&&typeof V24_CAT_AREA!=='undefined'&&V24_CAT_AREA[cat]!=='—'?V24_CAT_AREA[cat]:'';
