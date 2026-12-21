@@ -111,13 +111,20 @@ function v26WeekPage(){const s=v26S,days=v26Days(s.week,v26Add(s.week,6)),staff=
   ${v26SectorTabs(s.sector,'sector')}
   <label class="field"><span>Buscar colaborador</span><input type="search" id="v26-text" value="${esc(s.text)}" placeholder="Nome ou cargo"></label>
  </section>
- ${sectors.map(sec=>{const people=staff.filter(e=>v26Sector(e)===sec);const grid=people.map(e=>days.map(d=>v26Day(e,d)));
+ ${sectors.map(sec=>{const people=staff.filter(e=>v26Sector(e)===sec);const grid=people.map(e=>days.map(d=>v26WeekDay(e,d)));
   const working=days.map((d,i)=>grid.filter(g=>g[i].kind==='work').length);
   return `<section class="panel"><div class="v26-sec-head"><h3>${esc(sec)} · ${people.length} colaborador(es)</h3><span class="v26-sec-btns"><button type="button" class="secondary-button" data-v26="printSector" data-sector="${esc(sec)}">Imprimir escala e termo de adesão</button><button type="button" class="secondary-button" data-v26="bulk" data-sector="${esc(sec)}">Escala do setor (distribuir folgas)</button></span></div>
   <div class="table-scroll"><table class="data-table v26-week"><thead><tr><th>Colaborador</th>${days.map(d=>`<th class="${v26Dow(d)===0?'v26-sun':''}">${V26_DOW[v26Dow(d)]}<small>${v26DM(d)}</small></th>`).join('')}<th>Horas</th><th>Ações</th></tr></thead><tbody>
-  ${people.map((e,i)=>{const p=v26CurrentPattern(e);const min=grid[i].reduce((a,x)=>a+x.min,0);return `<tr><td><b>${esc(e['Nome completo'])}</b><small>${esc(e.Cargo||'Sem cargo')}</small></td>${grid[i].map(x=>`<td class="v26-c">${v26Cell(x)}</td>`).join('')}<td class="v25-num">${min?v26H(min):'—'}</td>
+  ${people.map((e,i)=>{const p=v26CurrentPattern(e);const min=grid[i].reduce((a,x)=>a+x.min,0);return `<tr><td><b>${esc(e['Nome completo'])}</b><small>${esc(e.Cargo||'Sem cargo')}</small></td>${grid[i].map(x=>`<td class="v26-c${x.afast?' v26-c-afast':''}" ${x.afast?`title="${esc(x.label)}"`:''}>${v26Cell(x)}</td>`).join('')}<td class="v25-num">${min?v26H(min):'—'}</td>
    <td class="v25-nw"><button type="button" class="table-action" data-v26="view" data-id="${esc(e._id)}">Ver escalas</button> <button type="button" class="table-action v26-wa" data-v26="wa" data-id="${esc(e._id)}">WhatsApp</button> <button type="button" class="table-action" data-v26="pattern" data-emp="${esc(e._id)}" data-id="${esc(p?._id||'')}">${p?'Editar escala':'Definir escala'}</button></td></tr>`;}).join('')}
   </tbody><tfoot><tr><th>Trabalhando</th>${working.map(n=>`<th class="${n===0&&people.length?'v26-zero':''}">${n}</th>`).join('')}<th></th><th></th></tr></tfoot></table></div></section>`;}).join('')||`<section class="panel"><p class="muted">${all.length?'Nenhum colaborador com esses filtros.':'Sem colaboradores.'}</p></section>`}`;}
+
+/* 3.0.2: na Escala da semana, afastados em vermelho — quem está com Situação "Afastado" no cadastro
+   e os dias de atestado, afastamento ou licença lançados em Férias e ausências. Não contam em "Trabalhando". */
+const V26_AFAST_RE=/afast|atestad|licen/i;
+function v26WeekDay(e,d){const x=v26Day(e,d);if(x.kind==='aus'&&V26_AFAST_RE.test(x.label))return {...x,afast:true};
+ if(e.Situação==='Afastado'&&x.kind!=='aus')return {kind:'aus',label:'Afastado'+(e['Situação na folha']?': '+e['Situação na folha']:''),min:0,afast:true};return x;}
+document.head.insertAdjacentHTML('beforeend','<style>.v26-week td.v26-c-afast{background:#fbd5d5}.v26-week td.v26-c-afast .v26-aus{background:#dc2626;color:#fff}</style>');
 
 /* ===================== Tela 2 — Configurador de escala ================= */
 function v26ListPage(){const c=v26C,q=v25N(c.text);
