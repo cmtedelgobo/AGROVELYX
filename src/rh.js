@@ -48,7 +48,7 @@ export function maskCpf(c){const d=String(c||'').replace(/\D/g,'');if(d.length!=
 async function loadCert(db,code){
  if(!/^[A-Z0-9]{6,16}$/.test(code))return null;
  const row=await db.prepare("SELECT payload_json,farm_id,organization_id FROM erp_records WHERE record_type='Certificados' AND json_extract(payload_json,'$.Código')=? LIMIT 1").bind(code).first();if(!row)return null;
- const c=JSON.parse(row.payload_json);if(c.Situação==='Cancelado')return {c,cancel:true};
+ const c=JSON.parse(row.payload_json);if(c.Origem==='Importado')return null;/* 3.0.2: certificado de outra empresa, importado — a granja não atesta pelo link público */if(c.Situação==='Cancelado')return {c,cancel:true};
  const t=c['Treinamento ID']?await db.prepare("SELECT payload_json FROM erp_records WHERE id=? AND farm_id=? AND record_type='Treinamentos'").bind(c['Treinamento ID'],row.farm_id).first():null;
  const cfg=await db.prepare("SELECT payload_json FROM erp_records WHERE farm_id=? AND record_type='RH Configuração' ORDER BY updated_at DESC LIMIT 1").bind(row.farm_id).first();
  const g=await db.prepare("SELECT payload_json FROM erp_records WHERE farm_id=? AND record_type='Dados da granja' ORDER BY updated_at DESC LIMIT 1").bind(row.farm_id).first();
