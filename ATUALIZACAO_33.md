@@ -1,4 +1,4 @@
-# Stratéchne Suínos 3.3.1 (ex-AGROVELYX)
+# Stratéchne Suínos 3.3.2 (ex-AGROVELYX)
 
 ## Novo nome: Stratéchne Suínos (mesmas cores e o porquinho)
 - Logo novo (public/stratechne-suinos-logo.png) no menu lateral e na tela de login. Clicar no logo continua voltando ao Dashboard.
@@ -51,3 +51,8 @@ Para trocar o endereço para algo como stratechne-agro...workers.dev ou um domí
   - **Vermelho – Falta**: pesagem do relatório sem nota no sistema, ou nota do período (do mesmo comprador) que não aparece no relatório.
 - Filtros por status, tolerância ajustável e relatório em **PDF**, **Excel** e **CSV** (com a observação de cada linha).
 - Arquivo novo: public/confronto.js (já no index.html e no sw.js).
+
+## 3.3.2 · Versão de celular
+- Acabaram as letras empilhadas: as tabelas não quebram mais as palavras letra por letra; quando não cabem, rolam para o lado.
+- No celular, as tabelas principais viram **cartões** (cada linha um cartão, com o nome do campo ao lado): Receitas lançadas, Confrontar notas, conferência dos tickets e resumo dos tickets.
+- Janelas (modais) ocupam a tela toda no celular; aviso verde/vermelho fica na largura da tela.

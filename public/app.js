@@ -27,7 +27,7 @@ function uid(){return 'AGV-'+Date.now().toString(36).toUpperCase()+'-'+(++data.s
 function localNow(){return new Date().toISOString().slice(0,16)}
 function strDate(v){if(!v)return '—';let d=new Date(v);return Number.isNaN(+d)?v:d.toLocaleString('pt-BR')}
 function section(t,sub=''){return `<div class="section-heading"><h2>${esc(t)}</h2>${sub}</div>`}
-function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">STRATÉCHNE SUÍNOS · VERSÃO 3.3.1</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
+function shellHero(title,sub,crumb=group){return `<div class="breadcrumb">${esc(crumb)} / ${esc(title)}</div><section class="hero compact-hero"><p class="eyebrow">STRATÉCHNE SUÍNOS · VERSÃO 3.3.2</p><h1>${esc(title)}</h1><p>${esc(sub)}</p></section>`}
 function btn(label,action,cls='secondary-button'){return `<button type="button" class="${cls}" data-action="${action}">${label}</button>`}
 function actions(){return `<div class="action-tools"><span class="offline-tag" id="net-state"></span></div>`}
 const content=document.getElementById('content'),nav=document.getElementById('nav');
@@ -281,7 +281,7 @@ function agvRecSales(){const all=val('Outras receitas').sort((a,b)=>String(b['Da
   <button type="button" class="agv-st" data-agvst="pend" style="border:1px solid #f2c98f;background:#fff0dc;color:#9a5b00;border-radius:999px;padding:7px 14px;cursor:pointer"><b>${cnt.pend}</b> sem ticket</button></div></div>
  <p class="muted" style="margin:0 0 8px">Cada receita aparece uma vez só. Recebeu a foto do ticket de pesagem do comprador (ex.: Frisia)? Clique em "CARREGAR TICKETS": o sistema lê a nota, o peso líquido (bruto − tara) e a placa, e confronta com a nota lançada.</p>`;
  if(!all.length)return `<section class="panel" id="agv-rec-sales">${head}<p class="muted">Nenhuma receita lançada ainda. Importe os XMLs das notas ou clique em "+ Nova receita".</p></section>`;
- return `<section class="panel" id="agv-rec-sales">${head}<div class="table-scroll"><table class="data-table agv-sales" style="min-width:0;font-size:13px"><thead><tr><th>Nota / comprador</th><th>Valor</th><th>Transportador / placa / frete</th><th>Ticket</th><th>Peso nota → balança</th><th class="v25-nw">Diferença</th><th></th></tr></thead><tbody>
+ return `<section class="panel" id="agv-rec-sales">${head}<div class="table-scroll"><table class="data-table agv-sales agv-cards" style="min-width:0;font-size:13px"><thead><tr><th>Nota / comprador</th><th>Valor</th><th>Transportador / placa / frete</th><th>Ticket</th><th>Peso nota → balança</th><th class="v25-nw">Diferença</th><th></th></tr></thead><tbody>
  ${all.map(r=>{const nk=Number(r['Peso da nota (kg)']),sk=r['Peso na balança (kg)'];const d=nk>0&&sk!==''&&sk!=null?Number(sk)-nk:null;const pct=d!=null?d/nk*100:null;const canc=r.Situação==='Cancelado';
   const tkOk=agvHasTk(r),plNo=r['Placa confere']==='Não';const st=canc||!r['Nota fiscal']?'other':tkOk?'ok':'pend';const hay=[r['Nota fiscal'],r['Cliente / comprador'],r.Placa,r.Descrição,r.Categoria,r.Transportador,r['Nº do ticket']].join(' ').toLowerCase();
   return `<tr data-hay="${esc(hay)}" data-st="${st}" class="${canc?'v25-canceled':''}" style="${canc?'opacity:.55':st==='ok'?'background:#e6f6ec;box-shadow:inset 4px 0 #2e9d5b':st==='pend'?'background:#fff0dc;box-shadow:inset 4px 0 #f29a1f':''}"><td><b>${esc(r['Nota fiscal']||'sem nota')}</b> · ${br(r['Data da venda'])}<small style="display:block">${esc(r['Cliente / comprador']||'—')}</small><small style="display:block;color:#5b6f63">${esc(r.Categoria||'')}${r.Categoria&&r.Descrição?' · ':''}${esc(String(r.Descrição||'').slice(0,60))}</small></td><td class="v25-nw">${money(r['Valor (R$)'])}<small style="display:block">${esc(r.Situação||'')}</small></td>
@@ -377,3 +377,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-agvtk-foto
    st.innerHTML=`${miss.length?`<b style="color:#9a5b00">Não consegui ler: ${miss.join(', ')}. Complete à mão.</b>`:'<b style="color:#1c6b43">Foto lida.</b>'} ${o.bruto&&o.tara?`Bruto ${agvKg(o.bruto)} − tara ${agvKg(o.tara)}.`:''}${warn.length?` <b style="color:#b42318">Atenção: ${warn.join('; ')}.</b>`:''}`;
    notify(miss.length?'Foto lida em parte: complete os campos em laranja.':'Foto do ticket lida. Confira e salve.',!!miss.length);}
   catch(err){st.textContent='Erro ao ler a foto: '+(err.message||err);notify('Erro ao ler a foto do ticket: '+(err.message||err),true);}finally{b.disabled=false;}};i.click();});
+
+/* 3.3.1 · Rotula as células das tabelas "agv-cards" com o título da coluna (usado no celular, onde a linha vira cartão) */
+function agvLabelCards(root=document){root.querySelectorAll('table.agv-cards').forEach(t=>{const hs=[...t.querySelectorAll('thead th')].map(th=>th.textContent.replace(/\s+/g,' ').trim());
+ t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(td.hasAttribute('data-label')||td.colSpan>1)return;td.setAttribute('data-label',hs[i]||'');if(!td.querySelector(':scope>.agv-cv')){const w=document.createElement('div');w.className='agv-cv';while(td.firstChild)w.append(td.firstChild);td.append(w);}}));});}
+new MutationObserver(()=>{clearTimeout(window.__agvLc);window.__agvLc=setTimeout(agvLabelCards,30);}).observe(document.documentElement,{childList:true,subtree:true});
