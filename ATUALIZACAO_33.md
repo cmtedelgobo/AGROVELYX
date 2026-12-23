@@ -1,8 +1,8 @@
-# Stratéchne Suínos 3.3.2 (ex-AGROVELYX)
+# Stratéchne Agro 3.3.2 (ex-AGROVELYX)
 
-## Novo nome: Stratéchne Suínos (mesmas cores e o porquinho)
-- Logo novo (public/stratechne-suinos-logo.png) no menu lateral e na tela de login. Clicar no logo continua voltando ao Dashboard.
-- Nome trocado em todas as telas, títulos da aba, rodapés, relatórios em PDF/Excel, impressão dos tickets, portal de admissão e app instalado (PWA: "Stratéchne Suínos", atalho "Strat Suínos").
+## Novo nome: Stratéchne Agro (mesmas cores e o porquinho)
+- Logo novo (public/stratechne-agro-logo.png) no menu lateral e na tela de login. Clicar no logo continua voltando ao Dashboard.
+- Nome trocado em todas as telas, títulos da aba, rodapés, relatórios em PDF/Excel, impressão dos tickets, portal de admissão e app instalado (PWA: "Stratéchne Agro", atalho "Strat Agro").
 - /RH passa a se chamar **Stratéchne RH**.
 
 ## O que NÃO mudou (de propósito, para não perder nada)

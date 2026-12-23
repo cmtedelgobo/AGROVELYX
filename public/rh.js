@@ -1,5 +1,5 @@
 /* AGROVELYX /RH (futuro Stratéchne RH)
-   Abre em /rh com menu próprio e o mesmo login do Stratéchne Suínos.
+   Abre em /rh com menu próprio e o mesmo login do Stratéchne Agro.
    Colaboradores (matrícula automática, CPF, PIS), Cargos e setores, Escalas (5x2 + travas), Calendário de feriados,
    Relógio de ponto (em teste), Ocorrências, Férias e ausências, Treinamentos (terceiros, comunicado, lista de presença,
    certificado com código), ASO, CAT, Configurações. Anexos no R2. */
@@ -348,7 +348,7 @@ function rhPontoPage(){rhColKick();const imps=rhList('Ponto importações').sort
  const marks=rhList('Ponto marcações');const days=v26Days(rhPP.from,rhPP.to);
  const byEmp=new Map();for(const m of marks){if(rhPP.emp&&m['Colaborador ID']!==rhPP.emp)continue;const cur=byEmp.get(m['Colaborador ID'])||{};for(const [d,t] of Object.entries(m.Marcações||{}))if(d>=rhPP.from&&d<=rhPP.to)cur[d]=[...new Set([...(cur[d]||[]),...t])].sort();byEmp.set(m['Colaborador ID'],cur);}
  content.innerHTML=rhPnbBar()+shellHero('Carregar arquivo ponto','Carregue o arquivo AFD do relógio. O sistema liga cada marcação ao funcionário pelo CPF, PIS, matrícula ou nome, junta com a escala do dia e mostra quem esqueceu de bater o ponto.','RH / Relógio de ponto')+
- `<section class="panel rh-afd-guide"><h3>Como tirar o arquivo AFD (relógio Control iD + SmartPonto)</h3><ol><li><b>Pelo SmartPonto (computador da granja):</b> depois de coletar as marcações do relógio, use a opção de exportar o <b>AFD</b> do REP (costuma ficar na aba <b>Fiscalização</b>) e salve o arquivo .txt.</li><li><b>Pelo pen drive:</b> no relógio, entre no menu (senha de administrador) → <b>Pen drive</b> → <b>Exportar AFD</b>. Leve o pen drive até o computador.</li><li><b>Pelo computador da granja:</b> no navegador, digite o endereço IP do relógio, entre com o usuário administrador e exporte o <b>AFD</b> (o nome do menu muda um pouco conforme a versão do relógio).</li><li>Clique em <b>Importar arquivo AFD</b> aqui embaixo e escolha o arquivo (.txt). Pode importar o arquivo inteiro sempre: marcações repetidas são ignoradas.</li></ol><p class="muted">O AFD traz o nome e o CPF de quem está cadastrado no relógio. Quem ainda não tem CPF no Stratéchne Suínos é ligado pelo nome e o CPF é gravado no cadastro na hora de confirmar.</p></section>
+ `<section class="panel rh-afd-guide"><h3>Como tirar o arquivo AFD (relógio Control iD + SmartPonto)</h3><ol><li><b>Pelo SmartPonto (computador da granja):</b> depois de coletar as marcações do relógio, use a opção de exportar o <b>AFD</b> do REP (costuma ficar na aba <b>Fiscalização</b>) e salve o arquivo .txt.</li><li><b>Pelo pen drive:</b> no relógio, entre no menu (senha de administrador) → <b>Pen drive</b> → <b>Exportar AFD</b>. Leve o pen drive até o computador.</li><li><b>Pelo computador da granja:</b> no navegador, digite o endereço IP do relógio, entre com o usuário administrador e exporte o <b>AFD</b> (o nome do menu muda um pouco conforme a versão do relógio).</li><li>Clique em <b>Importar arquivo AFD</b> aqui embaixo e escolha o arquivo (.txt). Pode importar o arquivo inteiro sempre: marcações repetidas são ignoradas.</li></ol><p class="muted">O AFD traz o nome e o CPF de quem está cadastrado no relógio. Quem ainda não tem CPF no Stratéchne Agro é ligado pelo nome e o CPF é gravado no cadastro na hora de confirmar.</p></section>
  <div class="v231-toolbar"><button type="button" class="primary-button" data-rh="pontoImport">Carregar arquivo AFD</button></div>
  <section class="panel"><h3>Importações (${imps.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Quando</th><th>Quem</th><th>Arquivo</th><th>Formato</th><th>Período</th><th>Marcações</th><th>Identificados</th><th>Não identificados</th><th>Repetidas</th></tr></thead><tbody>
  ${imps.map(i=>`<tr><td class="v25-nw">${esc(new Date(i._created).toLocaleString('pt-BR'))}</td><td>${esc(i['Lançado por']||'')}</td><td>${i['Arquivo original']?`<a href="/api/rh/files?key=${encodeURIComponent(i['Arquivo original'])}" target="_blank">${esc(i.Arquivo)}</a>`:esc(i.Arquivo)}</td><td>${esc(i.Formato)}</td><td class="v25-nw">${v25BR(i['Período de'])} a ${v25BR(i['Período até'])}</td><td>${i.Marcações}</td><td>${i.Identificados}</td><td>${i['Não identificados']}${(i['Ids não identificados']||[]).length?`<small class="rh-sub">${esc(i['Ids não identificados'].slice(0,5).join(', '))}</small>`:''}</td><td>${i.Repetidas}</td></tr>`).join('')||'<tr><td colspan="9">Nenhuma importação ainda.</td></tr>'}</tbody></table></div></section>
@@ -451,11 +451,11 @@ let rhCatEditId='';const rhOpen=new Set(['Organograma','Escalas','CAT','Relógio
 if(RH_MODE){
  document.title='Stratéchne RH';group='RH';page='Painel do RH';expanded='RH';
  drawNav=function(){nav.innerHTML=RH_MENU.map(([n,ic,sub])=>sub?`<button class="nav-group ${rhOpen.has(n)?'expanded':''}" data-rhx="${esc(n)}">${icon(ic)}<span>${esc(n)}</span>${icon('chevron',15)}</button><div class="nav-sub ${rhOpen.has(n)?'open':''}">${sub.map(s=>`<button class="${page===s?'active':''}" data-rhp="${esc(s)}">${esc(s)}</button>`).join('')}</div>`
-  :`<button class="nav-main ${page===n?'active':''}" data-rhp="${esc(n)}">${icon(ic)} <span>${esc(n)}</span></button>`).join('')+`<a class="nav-main rh-back" href="/">${icon('dashboard')} <span>← Voltar ao Stratéchne Suínos</span></a>`;};
+  :`<button class="nav-main ${page===n?'active':''}" data-rhp="${esc(n)}">${icon(ic)} <span>${esc(n)}</span></button>`).join('')+`<a class="nav-main rh-back" href="/">${icon('dashboard')} <span>← Voltar ao Stratéchne Agro</span></a>`;};
  render=function(){if(!RH_PAGES[page])page='Painel do RH';group='RH';document.getElementById('current-title').textContent=page;drawNav();try{RH_PAGES[page]();}catch(e){content.innerHTML=`<section class="panel"><p>Erro ao abrir a tela: ${esc(e.message)}</p></section>`;console.error(e);}
   if(page!=='Abertura de CAT')rhCatEditId='';try{updateConnection();}catch{}document.getElementById('sidebar')?.classList.remove('open');};
 }else{
- /* No Stratéchne Suínos: o grupo RH vira um atalho para /rh */
+ /* No Stratéchne Agro: o grupo RH vira um atalho para /rh */
  const rhBaseNav=drawNav;drawNav=function(){rhBaseNav();const g=nav.querySelector('[data-expand="RH"]');if(!g)return;const sub=g.nextElementSibling;if(sub)sub.innerHTML=`<a class="rh-open-link" href="/rh/">Abrir Stratéchne RH ↗</a>`;};
 }
 document.addEventListener('click',e=>{const x=e.target.closest('[data-rhx]');if(x){e.stopImmediatePropagation();const n=x.dataset.rhx;if(n==='Relógio de ponto'&&page!=='Relógio de ponto'){rhOpen.add(n);page=n;render();return;}rhOpen.has(n)?rhOpen.delete(n):rhOpen.add(n);drawNav();return;}
@@ -497,7 +497,7 @@ document.addEventListener('change',async e=>{const t=e.target;try{
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.rhT!==undefined){rhTrEdit.terceiros[Number(t.dataset.rhT)][t.dataset.k]=t.value;return;}
  if(t.id==='rh-tr-filter'){const q=v25N(t.value);document.querySelectorAll('.rh-tr-staff label').forEach(l=>l.style.display=!q||l.dataset.q.includes(q)?'':'none');return;}
  const map={'rh-emp-text':[rhC,'text'],'rh-oc-text':[rhO,'text']};const m=map[t.id];if(!m)return;clearTimeout(window.rhTyping);window.rhTyping=setTimeout(()=>{m[0][m[1]]=t.value;render();const i=document.getElementById(t.id);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},300);});
-if(RH_MODE){const rhHeroBase=shellHero;shellHero=function(t,s,c){return rhHeroBase(t,s,c).replace(/STRATÉCHNE SUÍNOS · VERSÃO [\d.]+/,'STRATÉCHNE RH · STRATÉCHNE SUÍNOS');};}
+if(RH_MODE){const rhHeroBase=shellHero;shellHero=function(t,s,c){return rhHeroBase(t,s,c).replace(/STRATÉCHNE AGRO · VERSÃO [\d.]+/,'STRATÉCHNE RH · STRATÉCHNE AGRO');};}
 
 /* ============================== Organograma ==============================
    Resumido: só cargos e posição. Detalhado: colaboradores (nome, cargo, setor, chefia direta).
@@ -635,7 +635,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='rh-doc-text')return;clea
 
 /* ================================ Backups ================================
    Backup total do RH (todos os registros do RH desta granja) em arquivo BACKUPRH_<GRANJA>_<DD-MM-AAAA>_<HHhMM>.json.
-   Automático: ao clicar no RH dentro do Stratéchne Suínos (e ao abrir /rh direto), antes de abrir o RH.
+   Automático: ao clicar no RH dentro do Stratéchne Agro (e ao abrir /rh direto), antes de abrir o RH.
    Carregar backup: prévia do que muda, backup de segurança do estado atual e restauração registro a registro. */
 const RH_BACKUP_TYPES=['Colaboradores','Cargos e setores','Escalas','Férias e ausências','Treinamentos','Certificados','ASO','CAT','Ocorrências','Documentos','Ponto importações','Ponto marcações','RH Configuração'];
 const RH_BACKUP_FORMAT='agrovelyx-rh-backup';
@@ -696,7 +696,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rh^=
 /* 3.3: backup só quando o usuário pedir (Backups). O atalho do RH abre direto. */
 
 
-/* ================= Administração › Documentos e conformidade (Stratéchne Suínos) =================
+/* ================= Administração › Documentos e conformidade (Stratéchne Agro) =================
    Importar documento (PDF/foto, no R2) e, em cada um: Ver, Compartilhar e Excluir (com motivo, fica no histórico). */
 const DOC_CONF='Documentos e conformidade';
 const DOC_CONF_TIPOS=['Licença ambiental','Alvará de funcionamento','AVCB / Bombeiros','Certificado sanitário','Registro no MAPA / Adapar','Outorga de água','Contrato','Laudo técnico','Nota fiscal','GTA','Seguro','Outro'];
@@ -758,7 +758,7 @@ function sysBkPage(){const logs=rhList('Backups do sistema').slice().sort((a,b)=
  <p class="muted">Rede de segurança extra: o banco D1 da Cloudflare tem o <b>Time Travel</b>, que volta o banco inteiro a qualquer minuto dos últimos dias (painel Cloudflare › D1 › agrovelyx-prod › Time Travel).</p></section>
  <section class="panel"><h3>Histórico de backups</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Quando</th><th>Quem</th><th>Tipo</th><th>Arquivo</th><th>Registros</th></tr></thead><tbody>${logs.map(l=>`<tr><td class="v25-nw">${esc(new Date(l._created).toLocaleString('pt-BR'))}</td><td>${esc(l['Lançado por']||'')}</td><td>${esc(l.Tipo||'')}${l.Parcial?' <small class="rh-sub">parcial</small>':''}</td><td>${esc(l.Arquivo||'')}</td><td>${esc(l.Registros??'')}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum backup registrado.</td></tr>'}</tbody></table></div></section>`;}
 let sysRestore=null;
-function sysBkPick(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;try{const b=JSON.parse(await f.text());if(b.format!==SYS_BK_FORMAT||!b.tables?.erp_records)throw Error('Este arquivo não é um backup total do Stratéchne Suínos.');
+function sysBkPick(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;try{const b=JSON.parse(await f.text());if(b.format!==SYS_BK_FORMAT||!b.tables?.erp_records)throw Error('Este arquivo não é um backup total do Stratéchne Agro.');
  const ok=(await rhSha(JSON.stringify(b.tables)))===b.sha256;const rows=b.tables.erp_records;const by=new Map();
  for(const r of rows){let v;try{v=JSON.parse(r.payload_json);}catch{continue;}const cur=(data.records[r.record_type]||[]).find(x=>x._id===(v._id||r.id));const k=r.record_type;const s=by.get(k)||{novo:0,alt:0,igual:0};if(!cur)s.novo++;else if(JSON.stringify(cur)!==JSON.stringify(v))s.alt++;else s.igual++;by.set(k,s);}
  const changes=[...by.values()].reduce((a,s)=>a+s.novo+s.alt,0);sysRestore={b,ok};const other=b.farmId&&sessionUser?.farmId&&b.farmId!==sessionUser.farmId;
@@ -1007,7 +1007,7 @@ function rhConexPage_v271(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="relNew">+ Cadastrar relógio</button><button type="button" class="secondary-button" data-rh="go" data-page="Carregar arquivo ponto">Carregar arquivo AFD</button></div>
  <section class="panel"><h3>Relógios (${rels.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Nome / local</th><th>Fabricante e modelo</th><th>Nº de série / REP</th><th>Endereço IP</th><th>Software</th><th>Última marcação recebida</th><th>Situação</th><th></th></tr></thead><tbody>
  ${rels.map(r=>`<tr><td><b>${esc(r.Nome)}</b><small class="rh-sub">${esc(r.Local||'')}</small></td><td>${esc(r.Fabricante||'')} ${esc(r.Modelo||'')}</td><td>${esc(r['Número de série']||'')}</td><td>${esc(r.IP||'')}${r.Porta?':'+esc(r.Porta):''}</td><td>${esc(r.Software||'')}</td><td>${(()=>{const l=rhList('Ponto importações').map(i=>i['Período até']).filter(Boolean).sort().pop();return l?v25BR(l)+' (arquivo)':'—';})()}</td><td><span class="rh-st rh-st-warn">Aguardando integração (API)</span></td><td class="v25-nw"><button type="button" class="table-action" data-rh="relEdit" data-id="${esc(r._id)}">Editar</button> <button type="button" class="table-action" disabled title="Disponível quando a integração por API estiver pronta">Testar conexão</button></td></tr>`).join('')||'<tr><td colspan="8">Nenhum relógio cadastrado. Cadastre o relógio da granja (ex.: Control iD, software SmartPonto).</td></tr>'}</tbody></table></div></section>
- <section class="panel"><h3>Como vai funcionar a integração</h3><ol><li><b>Agora:</b> o SmartPonto exporta o AFD e você carrega em <b>Carregar arquivo ponto</b>.</li><li><b>Próxima etapa:</b> um conector no computador da granja busca as marcações do relógio (Control iD) ou do SmartPonto e envia sozinho para o Stratéchne Suínos, de tempos em tempos. Para isso vamos precisar do IP do relógio, usuário de acesso e um computador ligado na mesma rede.</li><li>Com isso, <b>pontos não batidos</b> passa a avisar no mesmo dia.</li></ol></section>`;}
+ <section class="panel"><h3>Como vai funcionar a integração</h3><ol><li><b>Agora:</b> o SmartPonto exporta o AFD e você carrega em <b>Carregar arquivo ponto</b>.</li><li><b>Próxima etapa:</b> um conector no computador da granja busca as marcações do relógio (Control iD) ou do SmartPonto e envia sozinho para o Stratéchne Agro, de tempos em tempos. Para isso vamos precisar do IP do relógio, usuário de acesso e um computador ligado na mesma rede.</li><li>Com isso, <b>pontos não batidos</b> passa a avisar no mesmo dia.</li></ol></section>`;}
 function rhRelForm(id=''){const r=rhList(RH_REL).find(x=>x._id===id)||{Fabricante:'Control iD',Software:'SmartPonto 4 (Relocon)'};
  rhModal('rh-rel',id?'Editar relógio':'Cadastrar relógio',`<form id="rh-rel-form" class="form-grid" data-id="${esc(id)}">${rhF.text('Nome','Nome do relógio',r.Nome||'',{req:true,ph:'Ex.: Relógio da portaria'})}${rhF.text('Local','Local',r.Local||'')}${rhF.text('Fabricante','Fabricante',r.Fabricante||'')}${rhF.text('Modelo','Modelo',r.Modelo||'',{ph:'Ex.: iDClass'})}${rhF.text('Número de série','Nº de série / número do REP',r['Número de série']||'')}${rhF.text('IP','Endereço IP na rede da granja',r.IP||'',{ph:'Ex.: 192.168.0.50'})}${rhF.text('Porta','Porta',r.Porta||'')}${rhF.text('Software','Software de ponto',r.Software||'')}${rhF.area('Observações','Observações',r.Observações||'',{rows:2})}</form>`,
  `${id?`<button type="button" class="secondary-button" data-rh="relDel" data-id="${esc(id)}">Remover</button>`:''}<button type="button" class="secondary-button" data-v25="close" data-target="rh-rel">Cancelar</button><button type="button" class="primary-button" data-rh="relSave">Salvar</button>`,true);}
@@ -1187,7 +1187,7 @@ window.addEventListener('focusin',e=>{const t=e.target;if(!['jEnt','jSai'].inclu
 
 /* ===================== 3.0.2 · Coletor automático do AFD (Control iD) =====================
    O relógio iDClass só responde na rede da granja. Um script (PowerShell) no computador da granja
-   entra no relógio, pega o AFD novo (get_afd.fcgi, Portaria 671) e envia ao Stratéchne Suínos com uma chave.
+   entra no relógio, pega o AFD novo (get_afd.fcgi, Portaria 671) e envia ao Stratéchne Agro com uma chave.
    Os arquivos recebidos são importados aqui com a mesma leitura do AFD carregado à mão. */
 let rhCol={list:null,at:0,busy:false,last:0};
 async function rhColLoad(force){if(!force&&rhCol.list&&Date.now()-rhCol.at<30000)return rhCol.list;try{const r=await api('/api/rh/coletor/lista');rhCol.list=r.coletores||[];}catch{rhCol.list=rhCol.list||[];}rhCol.at=Date.now();return rhCol.list;}
@@ -1199,7 +1199,7 @@ function rhColCell(r){const c=(rhCol.list||[]).find(x=>x.relogio_id===r._id&&x.a
  return `<span class="rh-st ${ok?'rh-st-ok':'rh-st-warn'}">${c.last_seen_at?(ok?'Conectado':'Sem contato'):'Aguardando o 1º contato'}</span><small class="rh-sub">${c.last_seen_at?'Último contato '+esc(rhAgo(c.last_seen_at)):'Instale o coletor no computador da granja'}${c.last_nsr?' · NSR '+esc(c.last_nsr):''}${c.pendentes?` · <b>${c.pendentes}</b> arquivo(s) a importar`:''}</small><button type="button" class="table-action" data-rh="colNew" data-id="${esc(r._id)}">Nova chave / baixar coletor</button> <button type="button" class="table-action" data-rh="colOff" data-id="${esc(c.id)}">Desligar</button>`;}
 function rhConexPage(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='Removido');if(!rhCol.list||Date.now()-rhCol.at>30000)rhColLoad().then(()=>{if(page==='Conexão com o sistema de ponto')rhConexPage();});rhColKick();
  const lastImp=rhList('Ponto importações').map(i=>i['Período até']).filter(Boolean).sort().pop();
- content.innerHTML=rhPnbBar()+shellHero('Conexão com o sistema de ponto','Relógios (REP) da granja e o coletor automático: um programa no computador da granja busca o AFD no relógio e envia para o Stratéchne Suínos sozinho, de 15 em 15 minutos.','RH / Relógio de ponto')+
+ content.innerHTML=rhPnbBar()+shellHero('Conexão com o sistema de ponto','Relógios (REP) da granja e o coletor automático: um programa no computador da granja busca o AFD no relógio e envia para o Stratéchne Agro sozinho, de 15 em 15 minutos.','RH / Relógio de ponto')+
  `<div class="v231-toolbar"><button type="button" class="primary-button" data-rh="relNew">+ Cadastrar relógio</button><button type="button" class="secondary-button" data-rh="colSync">Importar agora o que chegou</button><button type="button" class="secondary-button" data-rh="go" data-page="Carregar arquivo ponto">Carregar arquivo AFD à mão</button></div>
  <section class="panel"><h3>Relógios (${rels.length})</h3><div class="table-scroll"><table class="data-table"><thead><tr><th>Nome / local</th><th>Fabricante e modelo</th><th>Endereço IP</th><th>Última marcação</th><th>Coletor automático</th><th></th></tr></thead><tbody>
  ${rels.map(r=>`<tr><td><b>${esc(r.Nome)}</b><small class="rh-sub">${esc(r.Local||'')}</small></td><td>${esc(r.Fabricante||'')} ${esc(r.Modelo||'')}<small class="rh-sub">${esc(r['Número de série']||'')}</small></td><td>${esc(r.IP||'')}${r.Porta?':'+esc(r.Porta):''}</td><td>${lastImp?v25BR(lastImp):'—'}</td><td>${rhColCell(r)}</td><td class="v25-nw"><button type="button" class="table-action" data-rh="relEdit" data-id="${esc(r._id)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="6">Nenhum relógio cadastrado. Cadastre o relógio da granja (ex.: Control iD iDClass, IP na rede da granja).</td></tr>'}</tbody></table></div></section>
@@ -1209,8 +1209,8 @@ function rhConexPage(){const rels=rhList(RH_REL).filter(r=>r.Situação!=='Remov
   <li>No <b>computador da granja que fica ligado</b> (mesma rede do relógio), crie a pasta <b>C:\\AgroVelyx</b> e salve o arquivo nela.</li>
   <li>Abra o arquivo no Bloco de Notas e troque a <b>senha do administrador do relógio</b> na linha indicada. Salve.</li>
   <li>No <b>Prompt de Comando</b>, cole o primeiro comando que aparece ao gerar a chave: ele faz a primeira coleta e mostra o resultado.</li>
-  <li>Depois cole o segundo comando: ele agenda a coleta de 15 em 15 minutos, mesmo sem ninguém logado no Stratéchne Suínos.</li></ol>
-  ${(rhCol.unk||[]).length?`<p class="notice">Marcações do relógio com CPF sem cadastro no Stratéchne Suínos: <b>${esc(rhCol.unk.slice(0,12).join(', '))}</b>${rhCol.unk.length>12?'…':''}. Cadastre o CPF no colaborador: as marcações entram sozinhas na próxima coleta (o arquivo espera até 7 dias).</p>`:''}
+  <li>Depois cole o segundo comando: ele agenda a coleta de 15 em 15 minutos, mesmo sem ninguém logado no Stratéchne Agro.</li></ol>
+  ${(rhCol.unk||[]).length?`<p class="notice">Marcações do relógio com CPF sem cadastro no Stratéchne Agro: <b>${esc(rhCol.unk.slice(0,12).join(', '))}</b>${rhCol.unk.length>12?'…':''}. Cadastre o CPF no colaborador: as marcações entram sozinhas na próxima coleta (o arquivo espera até 7 dias).</p>`:''}
   <p class="muted">O coletor só lê as marcações do relógio; ele não altera nada no relógio. A chave pode ser desligada aqui a qualquer momento. As marcações chegam por CPF (Portaria 671) e são ligadas ao funcionário pelo CPF, PIS, matrícula ou nome igual ao do cadastro.</p></section>`;}
 function rhColScript(o){const L=[
 '# Coletor AgroVelyx - relogio de ponto Control iD (iDClass)',
@@ -1282,7 +1282,7 @@ function rhColScript(o){const L=[
 '    if ($parte.Length -gt 700000) { $enviadas += Enviar $parte.ToString(); $parte.Clear() | Out-Null }',
 '  }',
 '  if ($parte.Length -gt 0) { $enviadas += Enviar $parte.ToString() }',
-'  Log ("Enviadas " + $enviadas + " linha(s) do AFD para o Stratéchne Suínos.")',
+'  Log ("Enviadas " + $enviadas + " linha(s) do AFD para o Stratéchne Agro.")',
 '} catch {',
 '  Log ("ERRO: " + $_.Exception.Message)',
 '  exit 1',
@@ -1336,7 +1336,7 @@ function rhPontoLinkTable(res,unk){const staff=v26Staff().concat(rhList('Colabor
   const firsts=[...byDay.values()].map(t=>t.sort()[0]);const lasts=[...byDay.values()].map(t=>t.sort().slice(-1)[0]);const mode=a=>{const c={};for(const x of a){const k=x.slice(0,2)+':'+(Number(x.slice(3))<30?'00':'30');c[k]=(c[k]||0)+1;}return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';};
   const days=[...byDay.keys()].sort();return {n:rows.length,d:byDay.size,ent:mode(firsts),sai:mode(lasts),from:days[0],to:days[days.length-1]};};
  const ids=[...unk.keys()].sort((a,b)=>unk.get(b)-unk.get(a));
- return `<section class="rh-link"><h4>${ids.length} ${res.idType==='PIS'?'PIS':'CPF'} do relógio sem cadastro no Stratéchne Suínos</h4>
+ return `<section class="rh-link"><h4>${ids.length} ${res.idType==='PIS'?'PIS':'CPF'} do relógio sem cadastro no Stratéchne Agro</h4>
  <p class="muted">O arquivo traz só o número da pessoa, sem o nome. Escolha quem é cada um: o número vai para o cadastro do colaborador e, nas próximas cargas, ele é reconhecido sozinho. Os horários de costume ajudam a identificar (ex.: guarda bate à noite).</p>
  <div class="table-scroll v26-scroll"><table class="data-table"><thead><tr><th>Número no relógio</th><th>Marcações</th><th>Costuma entrar / sair</th><th>Colaborador</th></tr></thead><tbody>
  ${ids.map(id=>{const k=rhIdKind(id,res.idType==='PIS'?'PIS':'CPF');const x=info(id);return `<tr><td class="v25-nw"><b>${esc(k==='CPF'?rhCpfFmt(id):rhPisFmt(id))}</b><small class="rh-sub">${k}${res.people?.get(id)?' · '+esc(res.people.get(id)):''}</small></td><td>${x.n} em ${x.d} dia(s)<small class="rh-sub">${v25BR(x.from)} a ${v25BR(x.to)}</small></td><td class="v25-nw">${esc(x.ent)} · ${esc(x.sai)}</td>

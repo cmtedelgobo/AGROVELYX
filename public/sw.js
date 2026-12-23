@@ -1,10 +1,10 @@
 /* AGROVELYX 2.7 · Service worker
    Guarda só os arquivos do app (telas, estilos, ícones). Dados da granja NÃO passam por aqui:
    ficam no offline.js, criptografados. Chamadas /api/ nunca são guardadas pelo service worker. */
-const CACHE='agrovelyx-v333-20261223';
+const CACHE='agrovelyx-v340-20261223';
 const CORE=['/','/rh','/styles.css','/offline.js','/admissao.js','/app.js','/upgrade.js','/v23.js','/v231.js','/v24.js','/v25.js','/v252.js','/v26.js','/rh.js','/nfepdf_parser.js','/nfepdf.js','/fornecedores.js','/ticketocr.js','/confronto.js','/certimport.js','/contratos.js',
  '/manifest.webmanifest','/icons/apple-touch-icon.png','/icons/icon-192.png','/icons/icon-512.png','/icons/icon-maskable-512.png','/icons/favicon-32.png',
- '/stratechne-suinos-logo.png','/agrovelyx-logo.png','/stratechne-st.png','/login-pig-background.png'];
+ '/stratechne-agro-logo.png','/agrovelyx-logo.png','/stratechne-st.png','/login-pig-background.png'];
 const PAGE=p=>p==='/rh'||p.startsWith('/rh/')?'/rh':'/';
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.all(CORE.map(u=>fetch(u,{cache:'reload'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

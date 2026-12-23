@@ -69,7 +69,7 @@ export async function handlePublic(req,env,url){
  <dl><dt>Participante</dt><dd>${esc(c.Participante)}</dd>${maskCpf(c.CPF)?`<dt>CPF</dt><dd>${maskCpf(c.CPF)}</dd>`:''}<dt>Treinamento</dt><dd>${esc(c.Treinamento)}</dd><dt>Carga horária</dt><dd>${esc(c['Carga horária']||'')} h</dd><dt>Realizado em</dt><dd>${br(c.Data)}</dd>${val?`<dt>Válido até</dt><dd>${br(val)}</dd>`:''}<dt>Instrutor</dt><dd>${esc(c.Instrutor||'')}${c['Empresa do instrutor']?' — '+esc(c['Empresa do instrutor']):''}</dd><dt>Emitido por</dt><dd>${esc(farmName)}</dd></dl>
  <a class="btn" href="/api/public/certificado/${esc(code)}/pdf">Baixar certificado (PDF)</a>`
  :`<div class="st bad">${d?.cancel?'Este certificado foi cancelado.':'Certificado não encontrado. Confira o código.'}</div>`}
- <small>Verificação emitida pelo Stratéchne RH · Stratéchne Suínos</small></main></body></html>`;
+ <small>Verificação emitida pelo Stratéchne RH · Stratéchne Agro</small></main></body></html>`;
  return new Response(html,{status:ok?200:404,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
 
 /* ===================== PDF em paisagem (A4) sem biblioteca ===================== */

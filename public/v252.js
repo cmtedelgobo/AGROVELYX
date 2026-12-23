@@ -126,7 +126,7 @@ function v252CsvBlob(rep){const cell=x=>{const t=typeof x==='number'?x.toLocaleS
  return new Blob(['\ufeff'+[v252Cols,...rep.list.map(v252Row)].map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});}
 function v252XlsxBlob(rep){
  /* estilos de V25_XLSX_STYLES: 1 título · 2 info · 3 cabeçalho · 4 texto · 5 número · 7/8 total · 10 destaque (crítico) */
- const rows=[[{v:rep.farmName,s:1}],[{v:rep.title,s:2}],[{v:'Filtro: '+rep.filters+(rep.pos?' · Posição do S4: '+rep.pos:''),s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · Stratéchne Suínos`,s:2}],null,v252Cols.map(h=>({v:h,s:3}))];
+ const rows=[[{v:rep.farmName,s:1}],[{v:rep.title,s:2}],[{v:'Filtro: '+rep.filters+(rep.pos?' · Posição do S4: '+rep.pos:''),s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · Stratéchne Agro`,s:2}],null,v252Cols.map(h=>({v:h,s:3}))];
  const first=rows.length;
  for(const r of rep.list){const v=v252Row(r),hl=v252Status(r)!=='Normal';rows.push([{v:v[0],s:hl?10:4},{v:v[1],s:4},{v:v[2],s:5},{v:v[3],s:5},{v:v[4],s:hl?10:4},{v:v[5],s:5},{v:v[6],s:5}]);}
  const last=rows.length;rows.push(null,[{v:`Total (${rep.t.count} itens · ${rep.t.critical} em estoque crítico · ${rep.t.zero} zerados)`,s:7},{v:'',s:7},{v:'',s:7},{v:'',s:7},{v:'',s:7},{v:'',s:7},{v:rep.t.value,s:8}]);
@@ -154,12 +154,12 @@ function v252PdfBlob(rep){const W=842,H=595,M=36,pages=[];let ops,y;
   const v=v252Row(r),cells=[v[0],v[1],v252Q(v[2]),v252Q(v[3]),v[4],v25Kg(v[5]),v25Kg(v[6])];let x=M;cols.forEach((c,ci)=>{text(cells[ci],c.a?x+c.w-5:x+5,y-7,8.5,ci===2||(ci===4&&st!=='Normal'),'#143b2b',c.a?'right':'left',c.w-10);x+=c.w;});
   ops.push(`${rgb('#dbe5de')} RG 0.4 w ${M} ${(y-12).toFixed(2)} m ${W-M} ${(y-12).toFixed(2)} l S`);y-=17;});
  if(y-20<M+24)newPage();rect(M,y-12,W-2*M,17,'#e6f0e9');text(`Total (${rep.t.count} itens)`,M+5,y-7,8.5,true);text(v25Kg(rep.t.value),W-M-5,y-7,8.5,true,'#143b2b','right');
- pages.forEach((p,i)=>{ops=p;ops.push(`${rgb('#c9d6cd')} RG 0.5 w ${M} ${M-8} m ${W-M} ${M-8} l S`);text('Stratéchne Suínos',M,M-20,7.5,false,'#7b8b81');text(`Página ${i+1} de ${pages.length}`,W-M,M-20,7.5,false,'#7b8b81','right');});
+ pages.forEach((p,i)=>{ops=p;ops.push(`${rgb('#c9d6cd')} RG 0.5 w ${M} ${M-8} m ${W-M} ${M-8} l S`);text('Stratéchne Agro',M,M-20,7.5,false,'#7b8b81');text(`Página ${i+1} de ${pages.length}`,W-M,M-20,7.5,false,'#7b8b81','right');});
  const objs=[];const add=s=>{objs.push(s);return objs.length;};
  const cat=add(''),pagesId=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const kids=[];for(const p of pages){const st=p.join('\n');const c=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`));}
  objs[cat-1]=`<< /Type /Catalog /Pages ${pagesId} 0 R >>`;objs[pagesId-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
- const info=add(`<< /Title ${v25PStr('Farmácia — '+rep.filters)} /Producer (Stratéchne Suínos) >>`);
+ const info=add(`<< /Title ${v25PStr('Farmácia — '+rep.filters)} /Producer (Stratéchne Agro) >>`);
  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const xref=[];objs.forEach((o,i)=>{xref.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`;});
  const xs=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${xref.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xs}\n%%EOF`;
  const u8=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u8[i]=out.charCodeAt(i)&255;return new Blob([u8],{type:'application/pdf'});}

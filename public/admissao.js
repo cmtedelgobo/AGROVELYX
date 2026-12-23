@@ -12,7 +12,7 @@ const ST={Falta:['agv-a-falta','Falta enviar'],Enviado:['agv-a-env','Enviado · 
 async function api(path,opt={}){const r=await fetch(path,{credentials:'same-origin',...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||('Erro '+r.status));return j;}
 async function load(){A=(await api('/api/admissao/me')).admissao;draw();}
 function draw(){const req=A.docs.filter(d=>d.obr),okN=req.filter(d=>d.status!=='Falta').length,first=String(A.Nome||'').split(' ')[0];
- root.innerHTML=`<div class="agv-a-wrap"><header class="agv-a-top"><span class="agv-a-brand"><img src="/icons/icon-192.png" alt=""> Stratéchne Suínos · Admissão</span><button type="button" data-a="sair">Sair</button></header>
+ root.innerHTML=`<div class="agv-a-wrap"><header class="agv-a-top"><span class="agv-a-brand"><img src="/icons/icon-192.png" alt=""> Stratéchne Agro · Admissão</span><button type="button" data-a="sair">Sair</button></header>
  <section class="agv-a-hello"><h1>Olá, ${h(first)}! 👋</h1><p>Bem-vindo(a) à <b>${h(A.Granja||'')}</b>. Para fazer a sua admissão, envie os documentos abaixo pelo celular.</p>
  <div class="agv-a-prog"><div><i style="width:${Math.round(okN/Math.max(1,req.length)*100)}%"></i></div><span>${okN} de ${req.length} documentos obrigatórios enviados</span></div>
  ${A['Mensagem do RH']?`<p class="agv-a-msg"><b>Recado do RH:</b> ${h(A['Mensagem do RH'])}</p>`:''}</section>
@@ -59,6 +59,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-a]
  if(a==='send'||a==='force'){await closeModal();pending=null;const blob=await shrink(p.img);send(p.doc,blob,(p.name||p.doc.k).replace(/\.\w+$/,'')+'.jpg',a==='force'?'Enviado mesmo com aviso: '+p.r.prob.map(x=>x.split('.')[0]).join('; '):'');}});
 
 window.agvAdmissao=async function(u){user=u;document.querySelectorAll('body > *:not(script)').forEach(n=>n.style.display='none');
- root=document.createElement('main');root.id='agv-admissao';document.body.append(root);document.title='Admissão | Stratéchne Suínos';
+ root=document.createElement('main');root.id='agv-admissao';document.body.append(root);document.title='Admissão | Stratéchne Agro';
  root.innerHTML='<p style="padding:40px;text-align:center">Carregando…</p>';try{await load();}catch(e){root.innerHTML=`<div class="agv-a-wrap"><p class="agv-a-msg">${h(e.message)}</p><button type="button" data-a="sair">Sair</button></div>`;}};
 })();

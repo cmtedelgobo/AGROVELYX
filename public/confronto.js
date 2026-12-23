@@ -1,4 +1,4 @@
-/* Stratéchne Suínos 3.3 — Comercial › Outras receitas › Confrontar notas
+/* Stratéchne Agro 3.3 — Comercial › Outras receitas › Confrontar notas
    Importa o resumo da balança (Excel, PDF ou foto) enviado pelo comprador (ex.: Frisia) e confronta, linha por linha,
    com as notas lançadas em Outras receitas: número da NF, data, placa e peso líquido.
    Verde = confere · Laranja = divergência (peso ou placa) ou nota sem ticket · Vermelho = falta de um dos lados.
@@ -123,7 +123,7 @@ function cfrXlsx(){const H=CFR_H.map(h=>h[1]);const body=cfrTable().map(r=>r.map
 function cfrPdf(){const w=window.open('','_blank');if(!w)return notify('Libere as janelas (pop-up) para gerar o PDF.',true);const cols=[0,1,2,3,4,5,10,11,12,13,14,15];
  const c=k=>CFR.rows.filter(o=>o.k===k).length;const fmt=v=>typeof v==='number'?v.toLocaleString('pt-BR'):v;
  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Confronto de notas</title><style>body{font:11px Arial,sans-serif;margin:16px;color:#1d2a23}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 10px;color:#55665c}table{border-collapse:collapse;width:100%}th,td{border:1px solid #c9d6ce;padding:4px 5px;text-align:left;vertical-align:top}th{background:#eef5f0}td.n{text-align:right}.k{font-weight:bold}@page{size:landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
- <h1>Confronto de notas × relatório da balança do comprador</h1><p>Stratéchne Suínos · ${esc(CFR.src)} · ${new Date().toLocaleString('pt-BR')} · ${CFR.rows.length} linha(s): ${c('ok')} conferem · ${c('div')} com divergência · ${c('falta-sis')} faltam no sistema · ${c('falta-rel')} faltam no relatório · tolerância ${esc(CFR.tol)} kg</p>
+ <h1>Confronto de notas × relatório da balança do comprador</h1><p>Stratéchne Agro · ${esc(CFR.src)} · ${new Date().toLocaleString('pt-BR')} · ${CFR.rows.length} linha(s): ${c('ok')} conferem · ${c('div')} com divergência · ${c('falta-sis')} faltam no sistema · ${c('falta-rel')} faltam no relatório · tolerância ${esc(CFR.tol)} kg</p>
  <table><thead><tr>${cols.map(i=>`<th>${esc(CFR_H[i][1])}</th>`).join('')}</tr></thead><tbody>${CFR.rows.map(o=>{const d=cfrRowData(o);return `<tr style="background:${CFR_BG[o.k]}">${cols.map(i=>{const k=CFR_H[i][0],v=d[k];return `<td class="${i>=6&&i<15?'n':''}${i===0?' k':''}" style="${i===0?'color:'+CFR_BAR[o.k]:''}${(k==='difNota'||k==='difTicket')&&Number(v)<0?';color:#b42318':''}">${esc(fmt(v))}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table>
  <script>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close();}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cfr],[data-cfrf]');if(!b||typeof page==='undefined'||page!=='Confrontar notas')return;e.preventDefault();
