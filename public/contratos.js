@@ -318,7 +318,7 @@ function ctReport(){const farm=typeof v25FarmHeader==='function'?v25FarmHeader()
   pdf:[{title:'Notas',cols:[['Nota',44],['Emissão',52],['Fornecedor',0],['Peso NF kg',66,1],['Recebido kg',66,1],['Dif. kg',56,1],['Dif. %',42,1],['Sem frete',72,1],['Frete',58,1],['Com frete',72,1],['Frete por conta',62]],
    rows:[...rows.map(r=>[r[0],v25BR(r[2].d),r[4],ctKg(r[8]),r[11]===''?'—':ctKg(r[11]),r[12]===''?'—':ctKg(r[12]),r[13]===''?'—':ctPct(r[13]),ctKg(r[15]),ctKg(r[16]+r[17]),ctKg(r[18]),String(r[19]||'').split(' —')[0]]),Object.assign(['Total','',`${rows.length} nota(s)`,ctKg(sum(8)),ctKg(sum(11)),ctKg(qk),ctPct(qb?qk/qb*100:0),ctKg(sum(15)),ctKg(sum(16)+sum(17)),ctKg(sum(18)),''],{_total:true})]}]};}
 
-function ctXlsx(rep){const sheets=rep.sheets.map(s=>{const head=[[{v:rep.farm,s:1}],[{v:rep.title+' — '+rep.scope,s:2}],[{v:'Período: '+rep.period,s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · AGROVELYX`,s:2}],null];
+function ctXlsx(rep){const sheets=rep.sheets.map(s=>{const head=[[{v:rep.farm,s:1}],[{v:rep.title+' — '+rep.scope,s:2}],[{v:'Período: '+rep.period,s:2}],[{v:`Emitido em ${rep.emitted}${rep.by?' por '+rep.by:''} · Stratéchne Suínos`,s:2}],null];
   const out=[...head,s.H.map(h=>({v:h,s:3}))];const first=out.length;
   for(const r of s.rows)out.push(r.map((v,i)=>v&&typeof v==='object'&&v.d!==undefined?(v.d?{v:v25Serial(String(v.d).slice(0,10)),s:6}:{v:'',s:4}):typeof v==='number'?{v,s:(s.pct||[]).includes(i)?5:5}:{v:v??'',s:4}));
   if(s.total)out.push(s.total.map(v=>typeof v==='number'?{v,s:8}:{v,s:7}));
@@ -342,10 +342,10 @@ function ctPdf(rep){const W=842,H=595,M=32,pages=[];let ops,y;
   if(y<M+80)newPage();text(t.title,M,y,10.5,true,'#0b412b');y-=13;head();
   t.rows.forEach((r,i)=>{if(y-rh<M+20){newPage();text(t.title+' (continuação)',M,y,10.5,true,'#0b412b');y-=13;head();}if(r._total||i%2)rect(M,y-rh+5,W-2*M,rh,r._total?'#e6f0e9':'#f6f9f7');let x=M;cols.forEach((c,ci)=>{text(r[ci]??'',c.r?x+c.w-4:x+4,y-6,7.8,!!r._total,'#143b2b',c.r?'right':'left',c.w-8);x+=c.w;});y-=rh;});
   if(!t.rows.length){text('Nenhum registro.',M+4,y-6,8,false,'#55665c');y-=rh;}y-=14;}
- pages.forEach((p,i)=>{ops=p;ops.push(`${rgb('#c9d6cd')} RG 0.5 w ${M} ${M-8} m ${W-M} ${M-8} l S`);text('AGROVELYX Suínos · Stratéchne',M,M-19,7.5,false,'#7b8b81');text(`Página ${i+1} de ${pages.length}`,W-M,M-19,7.5,false,'#7b8b81','right');});
+ pages.forEach((p,i)=>{ops=p;ops.push(`${rgb('#c9d6cd')} RG 0.5 w ${M} ${M-8} m ${W-M} ${M-8} l S`);text('Stratéchne Suínos',M,M-19,7.5,false,'#7b8b81');text(`Página ${i+1} de ${pages.length}`,W-M,M-19,7.5,false,'#7b8b81','right');});
  const objs=[];const add=s=>{objs.push(s);return objs.length;};const cat=add(''),pid=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
  const kids=pages.map(p=>{const st=p.join('\n');const c=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);return add(`<< /Type /Page /Parent ${pid} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`);});
- objs[cat-1]=`<< /Type /Catalog /Pages ${pid} 0 R >>`;objs[pid-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;const info=add(`<< /Title ${v25PStr(rep.title)} /Producer (AGROVELYX) >>`);
+ objs[cat-1]=`<< /Type /Catalog /Pages ${pid} 0 R >>`;objs[pid-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;const info=add(`<< /Title ${v25PStr(rep.title)} /Producer (Stratéchne Suínos) >>`);
  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const xref=[];objs.forEach((o,i)=>{xref.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`;});const xs=out.length;
  out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${xref.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xs}\n%%EOF`;
  const u8=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u8[i]=out.charCodeAt(i)&255;return new Blob([u8],{type:'application/pdf'});}

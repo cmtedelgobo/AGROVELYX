@@ -69,7 +69,7 @@ export async function handlePublic(req,env,url){
  <dl><dt>Participante</dt><dd>${esc(c.Participante)}</dd>${maskCpf(c.CPF)?`<dt>CPF</dt><dd>${maskCpf(c.CPF)}</dd>`:''}<dt>Treinamento</dt><dd>${esc(c.Treinamento)}</dd><dt>Carga horária</dt><dd>${esc(c['Carga horária']||'')} h</dd><dt>Realizado em</dt><dd>${br(c.Data)}</dd>${val?`<dt>Válido até</dt><dd>${br(val)}</dd>`:''}<dt>Instrutor</dt><dd>${esc(c.Instrutor||'')}${c['Empresa do instrutor']?' — '+esc(c['Empresa do instrutor']):''}</dd><dt>Emitido por</dt><dd>${esc(farmName)}</dd></dl>
  <a class="btn" href="/api/public/certificado/${esc(code)}/pdf">Baixar certificado (PDF)</a>`
  :`<div class="st bad">${d?.cancel?'Este certificado foi cancelado.':'Certificado não encontrado. Confira o código.'}</div>`}
- <small>Verificação emitida pelo AgroVelyx /RH · Stratéchne</small></main></body></html>`;
+ <small>Verificação emitida pelo Stratéchne RH · Stratéchne Suínos</small></main></body></html>`;
  return new Response(html,{status:ok?200:404,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
 
 /* ===================== PDF em paisagem (A4) sem biblioteca ===================== */
@@ -119,7 +119,7 @@ export function buildCertPdf(d,farmName,code,origin){
  const xo=imgs.length?`/XObject << ${imgs.map((x,i)=>`/${x.name} ${imgIds[i]} 0 R`).join(' ')} >>`:'';
  const page=add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> ${xo} >> /Contents ${cont} 0 R >>`);
  objs[cat-1]=`<< /Type /Catalog /Pages ${pages} 0 R >>`;objs[pages-1]=`<< /Type /Pages /Kids [${page} 0 R] /Count 1 >>`;
- const info=add(`<< /Title ${pstr('Certificado '+code)} /Producer (AgroVelyx RH) >>`);
+ const info=add(`<< /Title ${pstr('Certificado '+code)} /Producer (Stratéchne RH) >>`);
  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
  objs.forEach((o,i)=>{offs.push(off);push(`${i+1} 0 obj\n`);if(typeof o==='string')push(o);else{push(o.head);push(o.bin);push('\nendstream');}push('\nendobj\n');});
  const xs=off;push(`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${offs.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xs}\n%%EOF`);

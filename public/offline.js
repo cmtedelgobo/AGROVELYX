@@ -31,7 +31,7 @@ async function boot(){
   try{
     S.user=await load('me');S.uid=S.user?.id||null;
     S.queue=(await load('queue'))||[];S.rejected=(await load('rejected'))||[];
-  }catch(e){console.warn('AGROVELYX offline: armazenamento indisponível',e);}
+  }catch(e){console.warn('Stratéchne Suínos offline: armazenamento indisponível',e);}
 }
 S.ready=boot();
 const saveQueue=()=>save('queue',S.queue).catch(()=>{});

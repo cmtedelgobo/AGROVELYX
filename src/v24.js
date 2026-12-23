@@ -285,6 +285,25 @@ async function stockMin(req,db,u,can){
  if(!r.meta?.changes)return fail('Item não encontrado.',404);return ok({ok:true});
 }
 
+
+/* 3.3 · Excluir uma receita (Outras receitas) e as contas a receber EM ABERTO geradas por ela.
+   Conta já recebida não é apagada: a exclusão é recusada para não sumir com dinheiro que entrou. */
+async function recDelete(req,db,u,can){
+ if(!await can('Outras receitas'))return fail('Sem permissão para excluir receitas.',403);
+ const b=await req.json();const id=clean(b.id,100);const F=u.farm_id,O=u.organization_id;
+ const row=await db.prepare('SELECT id,payload_json FROM erp_records WHERE id=? AND farm_id=? AND organization_id=? AND record_type=?').bind(id,F,O,'Outras receitas').first();
+ if(!row)return fail('Receita não encontrada nesta granja.',404);
+ let v={};try{v=JSON.parse(row.payload_json)||{};}catch{}
+ const key=String(v['Chave de acesso']||'').replace(/\D/g,'');
+ const crs=(await db.prepare("SELECT id,payload_json FROM erp_records WHERE organization_id=? AND farm_id=? AND record_type='Contas a receber'").bind(O,F).all()).results
+  .map(r=>{let x={};try{x=JSON.parse(r.payload_json)||{};}catch{}return {id:r.id,x};})
+  .filter(r=>r.x['Origem ID']===id||(key.length===44&&String(r.x['Chave de acesso']||'').replace(/\D/g,'')===key));
+ const paid=crs.filter(r=>/receb|pago|quitad|baixad/i.test(String(r.x.Situação||'')));
+ if(paid.length)return fail(`Esta receita tem ${paid.length} conta(s) a receber já recebida(s). Para não perder o histórico do dinheiro que entrou, cancele a receita (Editar › Situação: Cancelado) em vez de excluir.`,409);
+ const ids=[id,...crs.map(r=>r.id)];const ph=ids.map(()=>'?').join(',');
+ await db.batch([db.prepare(`DELETE FROM erp_records WHERE organization_id=? AND farm_id=? AND id IN (${ph})`).bind(O,F,...ids),auditStmt(db,u,'Outras receitas','erp_records',id,'RECEITA_DELETE')]);
+ return ok({ok:true,deleted:ids,receivables:crs.length});
+}
 export async function handleV24(req,db,u,url){
  const can=permissions(db,u),p=url.pathname,m=req.method;
  try{
@@ -296,6 +315,7 @@ export async function handleV24(req,db,u,url){
   if(p==='/api/v24/nfe/weigh'&&m==='POST')return await nfeWeigh(req,db,u,can);
   if(p==='/api/v24/nfe/delete'&&m==='POST')return await nfeDelete(req,db,u,can);
   if(p==='/api/v24/suppliers/merge'&&m==='POST')return await supMerge(req,db,u,can);
+  if(p==='/api/v24/receita/delete'&&m==='POST')return await recDelete(req,db,u,can);
   if(p==='/api/v24/suppliers/delete'&&m==='POST')return await supDelete(req,db,u,can);
   if(p==='/api/v24/nfe/detail'&&m==='GET')return await nfeDetail(db,u,url,can);
   if(p==='/api/v24/nfe/map'&&m==='GET')return await nfeMap(db,u,url);
